@@ -234,7 +234,7 @@ export class GameEngine {
             by: i,
             areatype: this.mapPat[p].areatype,
             col: this.mapPat[p].col,
-            val: [0, 0, 0, 0]
+            val: [0, 0, 0, 0, 0, 0]
           };
           this.bmap[i][j].n = c;
           c++;
@@ -256,19 +256,27 @@ export class GameEngine {
       { bx: 7, by: 13 }
     ];
 
+    let targetCount = this.teamCount || 4;
+    let activeTeamIndices = [this.userCol];
+    for (let c = 0; c < 6; c++) {
+      if (activeTeamIndices.length >= targetCount) break;
+      if (!activeTeamIndices.includes(c)) {
+        activeTeamIndices.push(c);
+      }
+    }
+
     this.player = Array.from({ length: 6 }, (_, col) => ({
-      exist: col < (this.teamCount || 4) ? 1 : 0,
+      exist: activeTeamIndices.includes(col) ? 1 : 0,
       basex: baseCoords[col].bx,
       basey: baseCoords[col].by,
       people_cnt: 0,
       appear_cnt: 0
     }));
 
-    for (let c = 0; c < (this.teamCount || 4); c++) {
+    for (let c of activeTeamIndices) {
       let bx = baseCoords[c].bx;
       let by = baseCoords[c].by;
       this.bmap[by][bx].pat = c + 1;
-      this.player[c].exist = 1;
     }
 
     this.people = UnitManager.createInitialPeople();
@@ -281,7 +289,7 @@ export class GameEngine {
     this.stageY = this.logicalH / 2 - yy;
     this.clampCameraBounds();
 
-    for (let i = 0; i < (this.teamCount || 4); i++) {
+    for (let i of activeTeamIndices) {
       if (this.player[i].exist) {
         for (let j = 0; j < 3; j++) {
           this.addPeople(i, j === 0 && i === this.userCol);
@@ -713,7 +721,7 @@ export class GameEngine {
           
           if (this.area[n].val[col] >= 90) {
             this.area[n].col = col;
-            for (let i = 0; i < 4; i++) {
+            for (let i = 0; i < 6; i++) {
               if (i !== col) this.area[n].val[i] = 0;
             }
             this.checkTop();
@@ -1440,8 +1448,26 @@ export class GameEngine {
         let img = this.assets.tiles[tileFrame];
         if (img) this.ctx.drawImage(img, px - 48, py - 24);
 
+        if (areaInfo && areaInfo.col >= 0 && areaInfo.areatype >= 2) {
+          this.ctx.save();
+          this.ctx.fillStyle = TEAM_COLORS[areaInfo.col];
+          this.ctx.globalAlpha = 0.38;
+          this.ctx.beginPath();
+          this.ctx.moveTo(px, py - 24);
+          this.ctx.lineTo(px + 48, py);
+          this.ctx.lineTo(px, py + 24);
+          this.ctx.lineTo(px - 48, py);
+          this.ctx.closePath();
+          this.ctx.fill();
+          this.ctx.strokeStyle = TEAM_COLORS[areaInfo.col];
+          this.ctx.globalAlpha = 0.65;
+          this.ctx.lineWidth = 1.5;
+          this.ctx.stroke();
+          this.ctx.restore();
+        }
+
         if (areaInfo && areaInfo.areatype >= 2) {
-          for (let col = 0; col < 4; col++) {
+          for (let col = 0; col < 6; col++) {
             let progress = areaInfo.val[col];
             if (progress > 0 && areaInfo.col !== col) {
               let percent = Math.floor((progress / 90) * 100);
@@ -1481,8 +1507,8 @@ export class GameEngine {
     this.renderPrincipalCastle();
     this.renderNeutralGangs();
 
-    for (let col = 0; col < 4; col++) {
-      if (this.player[col].exist) {
+    for (let col = 0; col < 6; col++) {
+      if (this.player[col] && this.player[col].exist) {
         let bx = this.player[col].basex;
         let by = this.player[col].basey;
         this.renderCastle(col, bx, by);
@@ -1507,19 +1533,77 @@ export class GameEngine {
       let img = this.assets.chars[frameIdx];
 
       if (img) {
+        let px = Math.floor(p.x);
+        let py = Math.floor(p.y);
         this.ctx.save();
-        if (p.col >= 4) {
-          this.ctx.fillStyle = TEAM_COLORS[p.col];
+
+        if (p.col === 4) {
+          // KIRMIZI TAKIM (Alev Savaşçıları): Flame Aura & Crimson Fiery Red Uniform Filter
+          this.ctx.save();
+          this.ctx.fillStyle = "rgba(239, 68, 68, 0.4)";
+          this.ctx.shadowColor = "#ef4444";
+          this.ctx.shadowBlur = 10;
           this.ctx.beginPath();
-          this.ctx.ellipse(Math.floor(p.x), Math.floor(p.y) + 2, 12, 6, 0, 0, Math.PI * 2);
+          this.ctx.ellipse(px, py + 2, 14, 7, 0, 0, Math.PI * 2);
           this.ctx.fill();
-        }
-        if (p.rank > 0 || p.isCaptain) {
-          this.ctx.translate(Math.floor(p.x), Math.floor(p.y));
-          this.ctx.scale(1.25, 1.25);
-          this.ctx.drawImage(img, -img.width / 2, -img.height + 6);
+          this.ctx.restore();
+
+          this.ctx.save();
+          if (p.rank > 0 || p.isCaptain) {
+            this.ctx.translate(px, py);
+            this.ctx.scale(1.25, 1.25);
+            this.ctx.filter = "hue-rotate(140deg) saturate(2.8) brightness(1.1)";
+            this.ctx.drawImage(img, -img.width / 2, -img.height + 6);
+          } else {
+            this.ctx.filter = "hue-rotate(140deg) saturate(2.8) brightness(1.1)";
+            this.ctx.drawImage(img, px - img.width / 2, py - img.height + 6);
+          }
+          this.ctx.restore();
+
+          if (!p.isCaptain) {
+            this.ctx.font = "11px sans-serif";
+            this.ctx.textAlign = "center";
+            this.ctx.fillText("🔥", px - 12, py - 26);
+          }
+
+        } else if (p.col === 5) {
+          // TURUNCU TAKIM (Yıldırım Savaşçıları): Lightning Spark & Electric Amber Filter
+          this.ctx.save();
+          this.ctx.fillStyle = "rgba(249, 115, 22, 0.4)";
+          this.ctx.shadowColor = "#f97316";
+          this.ctx.shadowBlur = 10;
+          this.ctx.beginPath();
+          this.ctx.ellipse(px, py + 2, 14, 7, 0, 0, Math.PI * 2);
+          this.ctx.fill();
+          this.ctx.restore();
+
+          this.ctx.save();
+          if (p.rank > 0 || p.isCaptain) {
+            this.ctx.translate(px, py);
+            this.ctx.scale(1.25, 1.25);
+            this.ctx.filter = "hue-rotate(185deg) saturate(3.2) brightness(1.2)";
+            this.ctx.drawImage(img, -img.width / 2, -img.height + 6);
+          } else {
+            this.ctx.filter = "hue-rotate(185deg) saturate(3.2) brightness(1.2)";
+            this.ctx.drawImage(img, px - img.width / 2, py - img.height + 6);
+          }
+          this.ctx.restore();
+
+          if (!p.isCaptain) {
+            this.ctx.font = "11px sans-serif";
+            this.ctx.textAlign = "center";
+            this.ctx.fillText("⚡", px - 12, py - 26);
+          }
+
         } else {
-          this.ctx.drawImage(img, Math.floor(p.x) - img.width / 2, Math.floor(p.y) - img.height + 6);
+          // Standard rendering for Teams 0, 1, 2, 3
+          if (p.rank > 0 || p.isCaptain) {
+            this.ctx.translate(px, py);
+            this.ctx.scale(1.25, 1.25);
+            this.ctx.drawImage(img, -img.width / 2, -img.height + 6);
+          } else {
+            this.ctx.drawImage(img, px - img.width / 2, py - img.height + 6);
+          }
         }
         this.ctx.restore();
       }
@@ -2086,12 +2170,7 @@ export class GameEngine {
   updateFactionCardsVisibility() {
     if (typeof document === "undefined") return;
     document.querySelectorAll(".faction-card").forEach(card => {
-      let col = parseInt(card.getAttribute("data-col"));
-      if (col < (this.teamCount || 4)) {
-        card.style.display = "flex";
-      } else {
-        card.style.display = "none";
-      }
+      card.style.display = "flex";
     });
   }
 

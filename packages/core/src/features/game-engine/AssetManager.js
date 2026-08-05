@@ -12,6 +12,11 @@ export class AssetManager {
   }
 
   async loadAll() {
+    if (this.loaded) {
+      this.hideLoadingScreen();
+      return;
+    }
+
     const totalAssets = 15 + 400 + 4 + 17 + 2;
     let loadedCount = 0;
 
@@ -25,6 +30,11 @@ export class AssetManager {
         if (text) text.textContent = `Oyun Hazırlanıyor... %${percent}`;
       }
     };
+
+    const safetyTimer = setTimeout(() => {
+      this.loaded = true;
+      this.hideLoadingScreen();
+    }, 1200);
 
     const loadWrapper = (src) => {
       return this.loadImage(src).then(img => {
@@ -51,16 +61,18 @@ export class AssetManager {
     promises.push(loadWrapper(`assets/images/ui/arrow.png`).then(img => this.ui.arrow = img));
     promises.push(loadWrapper(`assets/images/ui/cursor.png`).then(img => this.ui.cursor = img));
 
-    await Promise.all(promises);
+    await Promise.all(promises).catch(() => {});
+    clearTimeout(safetyTimer);
     this.loaded = true;
+    this.hideLoadingScreen();
+  }
 
+  hideLoadingScreen() {
     if (typeof document !== "undefined") {
-      setTimeout(() => {
-        let loader = document.getElementById("loading-screen");
-        let selectScreen = document.getElementById("select-screen");
-        if (loader) loader.classList.add("hidden");
-        if (selectScreen) selectScreen.classList.remove("hidden");
-      }, 200);
+      let loader = document.getElementById("loading-screen");
+      let selectScreen = document.getElementById("select-screen");
+      if (loader) loader.classList.add("hidden");
+      if (selectScreen) selectScreen.classList.remove("hidden");
     }
   }
 
