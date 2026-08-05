@@ -1,0 +1,17 @@
+{
+  "name": "Okul Dövüşleri",
+  "short_name": "Okul Dövüşleri",
+  "description": "Okul Dövüşleri (School Wars) Isometric RTS Game",
+  "start_url": "index.html",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#090d16",
+  "theme_color": "#090d16",
+  "icons": [
+    {
+      "src": "assets/images/ui/cursor.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ]
+}

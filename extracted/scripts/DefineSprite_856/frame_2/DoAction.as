@@ -1,0 +1,2 @@
+stop();
+_visible = true;

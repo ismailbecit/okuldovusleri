@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "Okul Dövüşleri",
+    "slug": "okuldovusleri",
+    "version": "1.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#090d16",
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#090d16"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.okuldovusleri.game"
+    },
+    "android": {
+      "package": "com.okuldovusleri.game"
+    }
+  }
+}

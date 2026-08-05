@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg xmlns:ffdec="https://www.free-decompiler.com/flash" xmlns:xlink="http://www.w3.org/1999/xlink" ffdec:objectType="shape" height="48.0px" width="32.0px" xmlns="http://www.w3.org/2000/svg">
+  <g transform="matrix(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)">
+    <pattern ffdec:smoothed="false" height="48" id="PatternID_264_1" overflow="visible" patternTransform="matrix(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)" patternUnits="userSpaceOnUse" viewBox="0 0 32 48" width="32">
+      <image height="48" width="32" xlink:href="data:image/PNG;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAwCAYAAABwrHhvAAACxElEQVR4Xu2Yv4sUQRCFZxPBwGDRA8FsRfHiE04jAzczO1BMNBTMDgw2FDPB5AIRzI3OxFQEQyNTUwPxPzA70L7+aurN9vTOrs7s9oJwBY+bHzv1vq6qmTmmqs7iLP73GFVVQPnxooHh+aid0agR+8VBMJGRdCdqdzQX5/PrNhKYYfA8/n3gqxcM+wgYjhepBElJjslTN9SKBVUcQH1XuWUGgFpRdBYEkc5CCB+aagioGMCNnXOtAQw/npn+fH7cmomiANK3o9tmjNjGnGoAdO/m5TIAj/YvhfD7lUnmJ+/vho+z6+Ho8FaYHUxq83GhClBazKz0DvLz3YEZW9nHBctfzeb9pQVUA+1fG9t+OWNiLyY/jtrzFU6ipjWI7XO+6OqnbvKkNhJAIweoXkbd3zCEemuJI8CvNxcXAajOJ9fbqJlfs5EgEcIoAoSTq+H7iwu1UWos86/+d7qJlmBMMlZMmWMVmHgrtQAwRGwLiPMArz0XJCK5AEjqrbAya8VaNccQv+H3XDe4FSRRcgew/qcQALJqzNkXqMylQcFK1NeYhCce/W8ABIHyFafmunX7BE+65rYj+aROYo/ZLgCOpabprerX5h5LgyebvVSieNY3d4HKq1uvqwKSzul4nzmA9vj1w+YZvwCQD6OM9EDS+QSgVwWI1ovFAcKXK/UMpFUQgNogqQpDWpBGCsA2r9wFAIY1rYIAfBYGmxMpQDrVrTLnbXAAWsgwG/TQ+CtA1xyoAlwzpP8LkQOkEF0Afm594zpI0h/A++/XDw4lmKsLIJWOtwEGgeQXtyUjvf2y1Xv5u9Qr8osbmQFlT1+/3vcV5r0BFHmSeRv0jwgwfs+vAFgrWsnMxGfAtmlBYQBFnczv8dbwLQcoEP8OUChWAFRFjRWrAcqHfQfKALa3+mr+sSr9UFFty5zQp5qtfZ5bEttddak4BUJt/ZKqStxcAAAAAElFTkSuQmCC"/>
+    </pattern>
+    <path d="M0.0 0.0 L32.0 0.0 32.0 48.0 0.0 48.0 0.0 0.0" ffdec:fill-bitmapId="263" style="fill:url(#PatternID_264_1)"/>
+  </g>
+</svg>

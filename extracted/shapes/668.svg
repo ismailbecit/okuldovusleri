@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg xmlns:ffdec="https://www.free-decompiler.com/flash" xmlns:xlink="http://www.w3.org/1999/xlink" ffdec:objectType="shape" height="48.0px" width="32.0px" xmlns="http://www.w3.org/2000/svg">
+  <g transform="matrix(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)">
+    <pattern ffdec:smoothed="false" height="48" id="PatternID_668_1" overflow="visible" patternTransform="matrix(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)" patternUnits="userSpaceOnUse" viewBox="0 0 32 48" width="32">
+      <image height="48" width="32" xlink:href="data:image/PNG;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAwCAYAAABwrHhvAAACVElEQVR4Xu2XMUsrURCFJ80Dy4CCpQSEZ+0DSxuxsRMUm2cjCO8XpHytYGtjb5XKXvAX+DP8G3rNd80Jk2ETk713uz1wuNkxO+fM3Llu1qxHjx49WmJglmKsOramIjuDQWJFkFUxxWG8rwoOBpY8EcSEro/d5066gcC/KS/tW0yCrMRErjvpAkkR+D+jzLAqBolpi2KOImjPVbUq9+KY4e+dGAAk9cOnDvit8UMa768CEv/e+bUwgH4wJQ6HNkwjG80Zc7UC4md/dtPN6V7jEZQ4vLCLOW/tNq/FnZGBv0fbaXw+yqIpPaej/eGCOHy0xyzsSVdizo2BCTqACVrL58nDVTbkDZzYSa6a9dAOM4s7IGBC1H57capFkLj/W8zTGk2idIPY2Ma5chmI9xZDwppyb8KLy1C8vxjsqYaKQXuxl8w7u8sx7XknBkiIAMmpdGKT9GZveY3Vy0Ane++rp3JVH8U7MUByqkVc1SOszkQDVbdhlQFffTRQrQttDVTrgoZQBiCz0GQgGinuAgIIM3AawFUdiCaKDKjtCCMoxg54E/F6tg2bm3h/Os8JqFzCiPqjR3XeRKQzsBm4OX3c50cuYvHMq7U/GYAx91ogMY/az9frLKZkXlhkOJtYZADov18UjNSzv4nTNO0NCHoZWcYoGsTLTcTffKuq59oWhcsN2CzJsqo17cT13QYWYy687Pm/wkAxciKdBv3MXrMDRVhI5g2ssQXFiJWsa6A6clKO4k8G9N3q0GsY9AZ0Iqxi2xuBiN4H9S4IrUvRJqgLMd6jBr4Ay7TN3O2w6d0AAAAASUVORK5CYII="/>
+    </pattern>
+    <path d="M0.0 0.0 L32.0 0.0 32.0 48.0 0.0 48.0 0.0 0.0" ffdec:fill-bitmapId="667" style="fill:url(#PatternID_668_1)"/>
+  </g>
+</svg>

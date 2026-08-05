@@ -1,0 +1,10 @@
+{
+  "name": "@okuldovusleri/ui",
+  "version": "1.0.0",
+  "description": "Okul Dövüşleri UI & HUD Components",
+  "main": "src/index.js",
+  "style": "src/style.css",
+  "type": "module",
+  "author": "",
+  "license": "ISC"
+}

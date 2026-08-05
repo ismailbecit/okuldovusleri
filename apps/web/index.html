@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#090d16" />
+  <title>Okul Dövüşleri</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&family=Press+Start+2P&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="mobile-app-root">
+    <!-- Main Game Viewport (100vw x 100vh Edge-to-Edge) -->
+    <div class="game-viewport">
+      <canvas id="gameCanvas"></canvas>
+
+      <!-- Smooth Animated Loading Screen -->
+      <div id="loading-screen" class="overlay-screen z-loader">
+        <div class="loading-card">
+          <div class="brand-title">
+            <span class="brand-icon pulse-anim">🏫</span>
+            <h2>OKUL DÖVÜŞLERİ</h2>
+          </div>
+          <div class="bouncing-emojis">
+            <span>🥋</span>
+            <span>🏃</span>
+            <span>🛡️</span>
+            <span>🥊</span>
+          </div>
+          <p id="loading-percent-text" class="loading-status">Oyun Hazırlanıyor... %0</p>
+          <div class="loading-bar-container">
+            <div id="loading-progress-bar" class="loading-bar-fill" style="width: 0%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Floating In-Game HUD Overlay -->
+      <div id="game-ui-overlay" class="game-ui-overlay hidden">
+        <div class="hud-top-bar">
+          <div class="hud-left-controls">
+            <button id="btn-sound" class="btn-hud" title="Ses Aç/Kapat">🔊</button>
+            <button id="btn-settings-hud" class="btn-hud" title="Ayarlar">⚙️</button>
+            <button id="btn-multiselect" class="btn-hud btn-multiselect" title="Çoklu Seçim Modu">📦 ÇOKLU SEÇ</button>
+            <button id="btn-quit" class="btn-hud btn-quit-hud" title="Çıkış">🚪 MENÜ</button>
+          </div>
+
+          <!-- Live Territory Control Bar -->
+          <div class="hud-center-group">
+            <div id="game-status-msg" class="status-pill">Siyah Takım Oyuna Başladı!</div>
+            <div class="territory-control-bar" title="Canlı Bölge Kontrolü">
+              <div id="bar-black" class="bar-segment black"></div>
+              <div id="bar-green" class="bar-segment green"></div>
+              <div id="bar-yellow" class="bar-segment yellow"></div>
+              <div id="bar-purple" class="bar-segment purple"></div>
+              <div id="bar-red" class="bar-segment red"></div>
+              <div id="bar-orange" class="bar-segment orange"></div>
+            </div>
+          </div>
+
+          <div class="hud-right-controls">
+            <button id="btn-cancel" class="btn-hud btn-cancel-hud hidden">✖ İPTAL</button>
+          </div>
+        </div>
+
+        <!-- Ultimate Ability Power-up Bar (Bottom Center) -->
+        <div class="hud-bottom-abilities">
+          <button id="ability-frenzy" class="btn-ability" data-ability="frenzy" title="Çılgınlık (+%50 Hız & Saldırı)">
+            <span class="ability-icon">🔥</span>
+            <span class="ability-name">ÇILGINLIK</span>
+            <span class="ability-cd hidden">30s</span>
+          </button>
+
+          <button id="ability-shield" class="btn-ability" data-ability="shield" title="Kalkan (-%50 Hasar)">
+            <span class="ability-icon">🛡️</span>
+            <span class="ability-name">KALKAN</span>
+            <span class="ability-cd hidden">30s</span>
+          </button>
+
+          <button id="ability-rally" class="btn-ability" data-ability="rally" title="Toplanın (Tüm Birlikleri Çağır)">
+            <span class="ability-icon">⚡</span>
+            <span class="ability-name">TOPLANIN</span>
+            <span class="ability-cd hidden">25s</span>
+          </button>
+
+          <button id="ability-heal" class="btn-ability" data-ability="heal" title="Şifa (+10 HP Can Dolumu)">
+            <span class="ability-icon">🏥</span>
+            <span class="ability-name">ŞİFA</span>
+            <span class="ability-cd hidden">35s</span>
+          </button>
+        </div>
+
+        <!-- Vertical Emoji Reactions Panel on the Right Side -->
+        <div class="hud-right-emojis">
+          <button class="btn-emoji" data-emoji="🔥">🔥</button>
+          <button class="btn-emoji" data-emoji="⚡">⚡</button>
+          <button class="btn-emoji" data-emoji="🛡️">🛡️</button>
+          <button class="btn-emoji" data-emoji="👑">👑</button>
+          <button class="btn-emoji" data-emoji="😂">😂</button>
+          <button class="btn-emoji" data-emoji="💩">💩</button>
+        </div>
+      </div>
+
+      <!-- Faction Select Overlay -->
+      <div id="select-screen" class="overlay-screen hidden">
+        <div class="select-card">
+          <div class="brand-title">
+            <span class="brand-icon">🏫</span>
+            <h2>OKUL DÖVÜŞLERİ</h2>
+          </div>
+          <p class="select-desc">Tarafını seç, müdürün odasını ele geçir ve okul bahçesini yönet!</p>
+
+          <div class="match-mode-selector">
+            <span class="mode-label">⚔️ SAVAŞ MODU:</span>
+            <button class="btn-mode-pill opt-teams" data-teams="2">2'Lİ (1v1 DÜELLO)</button>
+            <button class="btn-mode-pill opt-teams active" data-teams="4">4'LÜ (KLASİK HARP)</button>
+            <button class="btn-mode-pill opt-teams" data-teams="6">6'LI (MEGA ÇATIŞMA)</button>
+          </div>
+
+          <div class="factions-grid">
+            <div class="faction-card" data-col="0">
+              <div class="faction-badge black">SİYAH</div>
+              <div class="faction-icon">🥋</div>
+              <h3>SİYAH TAKIM</h3>
+              <div class="faction-stats">
+                <span>CAN: <strong>20 HP</strong></span>
+                <span>HASAR: <strong>4 DMG</strong></span>
+              </div>
+              <button class="btn-select">SEÇ</button>
+            </div>
+
+            <div class="faction-card" data-col="1">
+              <div class="faction-badge green">YEŞİL</div>
+              <div class="faction-icon">🏃</div>
+              <h3>YEŞİL TAKIM</h3>
+              <div class="faction-stats">
+                <span>CAN: <strong>10 HP</strong></span>
+                <span>DOĞMA: <strong>3x HIZLI</strong></span>
+              </div>
+              <button class="btn-select">SEÇ</button>
+            </div>
+
+            <div class="faction-card" data-col="2">
+              <div class="faction-badge yellow">SARI</div>
+              <div class="faction-icon">🛡️</div>
+              <h3>SARI TAKIM</h3>
+              <div class="faction-stats">
+                <span>CAN: <strong>25 HP (TANK)</strong></span>
+                <span>HASAR: <strong>3 DMG</strong></span>
+              </div>
+              <button class="btn-select">SEÇ</button>
+            </div>
+
+            <div class="faction-card" data-col="3">
+              <div class="faction-badge purple">MOR</div>
+              <div class="faction-icon">🥊</div>
+              <h3>MOR TAKIM</h3>
+              <div class="faction-stats">
+                <span>CAN: <strong>15 HP</strong></span>
+                <span>HASAR: <strong>5 DMG (GÜÇLÜ)</strong></span>
+              </div>
+              <button class="btn-select">SEÇ</button>
+            </div>
+
+            <div class="faction-card" data-col="4">
+              <div class="faction-badge red">KIRMIZI</div>
+              <div class="faction-icon">🔥</div>
+              <h3>KIRMIZI TAKIM</h3>
+              <div class="faction-stats">
+                <span>CAN: <strong>18 HP</strong></span>
+                <span>HASAR: <strong>4 DMG (ALEV)</strong></span>
+              </div>
+              <button class="btn-select">SEÇ</button>
+            </div>
+
+            <div class="faction-card" data-col="5">
+              <div class="faction-badge orange">TURUNCU</div>
+              <div class="faction-icon">⚡</div>
+              <h3>TURUNCU TAKIM</h3>
+              <div class="faction-stats">
+                <span>CAN: <strong>22 HP</strong></span>
+                <span>HASAR: <strong>3 DMG (YILDIRIM)</strong></span>
+              </div>
+              <button class="btn-select">SEÇ</button>
+            </div>
+          </div>
+
+          <div class="menu-bottom-row">
+            <button id="btn-open-customizer" class="btn-secondary btn-customizer-trigger">✨ KARAKTERİNİ TASARLA</button>
+            <button id="btn-open-settings" class="btn-secondary">⚙️ OYUN AYARLARI</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Character Simulator & Customizer Overlay -->
+      <div id="customizer-screen" class="overlay-screen hidden">
+        <div class="modal-card customizer-modal">
+          <h2>✨ KARAKTER LABORATUVARI</h2>
+          <p class="customizer-sub">Kendi Kaptan Öğrencini Giydir ve Özel Yeteneğini Seç!</p>
+
+          <div class="avatar-preview-box">
+            <div id="avatar-preview-emoji" class="avatar-emoji">🥋</div>
+            <div id="avatar-accessory-badge" class="accessory-badge">🕶️</div>
+            <input type="text" id="captain-name-input" class="captain-name-input" value="Kaptan Ali" placeholder="Öğrenci Adı..." maxlength="12" />
+          </div>
+
+          <div class="customizer-grid">
+            <div class="custom-group">
+              <label>👒 Şapka & Saç Stili:</label>
+              <div class="custom-options">
+                <button class="btn-custom opt-hat active" data-hat="🥋">🥋 Kuşak</button>
+                <button class="btn-custom opt-hat" data-hat="👑">👑 Taç</button>
+                <button class="btn-custom opt-hat" data-hat="🧢">🧢 Şapka</button>
+                <button class="btn-custom opt-hat" data-hat="🎓">🎓 Kep</button>
+                <button class="btn-custom opt-hat" data-hat="🎧">🎧 Kulaklık</button>
+              </div>
+            </div>
+
+            <div class="custom-group">
+              <label>🕶️ Aksesuar & Gözlük:</label>
+              <div class="custom-options">
+                <button class="btn-custom opt-acc active" data-acc="🕶️">🕶️ Gözlük</button>
+                <button class="btn-custom opt-acc" data-acc="🥊">🥊 Eldiven</button>
+                <button class="btn-custom opt-acc" data-acc="🎒">🎒 Çanta</button>
+                <button class="btn-custom opt-acc" data-acc="⚡">⚡ Şimşek</button>
+              </div>
+            </div>
+
+            <div class="custom-group">
+              <label>⭐ Kaptan Özel Yeteneği (Pasif):</label>
+              <div class="custom-options">
+                <button class="btn-custom opt-perk active" data-perk="speed">🏃 +%30 Koşu Hızı</button>
+                <button class="btn-custom opt-perk" data-perk="power">🥊 +3 Ekstra Yumruk Gücü</button>
+                <button class="btn-custom opt-perk" data-perk="hp">🛡️ +15 Ekstra Can</button>
+              </div>
+            </div>
+          </div>
+
+          <button id="btn-save-customizer" class="btn-primary">KARAKTERİ KAYDET & BAŞLA</button>
+        </div>
+      </div>
+
+      <!-- Settings Modal Overlay -->
+      <div id="settings-screen" class="overlay-screen hidden">
+        <div class="modal-card settings-modal">
+          <h2>⚙️ OYUN AYARLARI</h2>
+
+          <div class="setting-group">
+            <label>👥 Nüfus Sınırı (Sabit/Toplam):</label>
+            <div class="setting-options">
+              <button class="btn-setting opt-pop" data-pop="8">32 Kişi (Az)</button>
+              <button class="btn-setting opt-pop active" data-pop="13">50 Kişi (Sabit Nüfus)</button>
+              <button class="btn-setting opt-pop" data-pop="20">80 Kişi (Maks)</button>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <label>⏱️ Öğrenci Doğma Süresi (Maks):</label>
+            <div class="setting-options">
+              <button class="btn-setting opt-spawn" data-spawn="2">Hızlı (2s)</button>
+              <button class="btn-setting opt-spawn" data-spawn="3">Orta (3s)</button>
+              <button class="btn-setting opt-spawn active" data-spawn="5">Maks (5s)</button>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <label>⚡ Oyun Temposu:</label>
+            <div class="setting-options">
+              <button class="btn-setting opt-speed" data-speed="1.0">1.0x Normal</button>
+              <button class="btn-setting opt-speed active" data-speed="1.5">1.5x Turbo (Önerilen)</button>
+            </div>
+          </div>
+
+          <button id="btn-close-settings" class="btn-primary">KAYDET & KAPAT</button>
+        </div>
+      </div>
+
+      <!-- Game Over / Victory Match Summary Modal -->
+      <div id="modal-screen" class="overlay-screen hidden">
+        <div class="modal-card match-summary-card">
+          <h2 id="modal-title">MAÇ SONUCU</h2>
+          <p id="modal-desc"></p>
+
+          <!-- MVP & Match Leaderboard Stats -->
+          <div id="mvp-box" class="mvp-box">
+            <span class="mvp-badge">⭐ MAÇIN EN DEĞERLİ ÖĞRENCİSİ (MVP)</span>
+            <div id="mvp-details" class="mvp-details">🥋 Siyah Takım Öğrencisi #1 (4 Nakavt)</div>
+          </div>
+
+          <div class="summary-stats-grid">
+            <div class="stat-card black">
+              <span>🥋 Siyah</span>
+              <strong id="stat-black-kills">0 Nakavt</strong>
+            </div>
+            <div class="stat-card green">
+              <span>🏃 Yeşil</span>
+              <strong id="stat-green-kills">0 Nakavt</strong>
+            </div>
+            <div class="stat-card yellow">
+              <span>🛡️ Sarı</span>
+              <strong id="stat-yellow-kills">0 Nakavt</strong>
+            </div>
+            <div class="stat-card purple">
+              <span>🥊 Mor</span>
+              <strong id="stat-purple-kills">0 Nakavt</strong>
+            </div>
+          </div>
+
+          <button id="btn-restart" class="btn-primary">TEKRAR OYNA</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

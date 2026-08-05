@@ -1,0 +1,15 @@
+{
+  "name": "@okuldovusleri/core",
+  "version": "1.0.0",
+  "description": "Okul Dövüşleri Core Game Engine & Features",
+  "main": "src/index.js",
+  "type": "module",
+  "keywords": [
+    "game-engine",
+    "rts",
+    "phaser",
+    "okuldovusleri"
+  ],
+  "author": "",
+  "license": "ISC"
+}

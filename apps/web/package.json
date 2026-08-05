@@ -1,0 +1,17 @@
+{
+  "name": "@okuldovusleri/web",
+  "version": "1.0.0",
+  "description": "Okul Dövüşleri Web Application",
+  "main": "src/main.js",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@okuldovusleri/core": "*",
+    "@okuldovusleri/ui": "*"
+  },
+  "author": "",
+  "license": "ISC"
+}

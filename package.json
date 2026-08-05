@@ -1,0 +1,25 @@
+{
+  "name": "okuldovusleri-monorepo",
+  "version": "1.0.0",
+  "description": "Okul Dövüşleri Monorepo Project",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=apps/web",
+    "build": "npm run build --workspace=apps/web",
+    "mobile:sync": "npm run build --workspace=apps/web && node scripts/sync-www.mjs && cd apps/mobile && npx cap sync ios",
+    "mobile:open": "cd apps/mobile && npx cap open ios"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "phaser": "^4.2.1"
+  },
+  "devDependencies": {
+    "vite": "^8.2.0"
+  }
+}
