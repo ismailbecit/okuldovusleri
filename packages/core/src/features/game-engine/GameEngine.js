@@ -23,7 +23,7 @@ export class GameEngine {
     this.state = "TITLE";
     this.stageX = 0;
     this.stageY = 0;
-    this.cameraZoom = 1.0;
+    this.cameraZoom = 1.35;
 
     this.dpr = typeof window !== "undefined" ? (window.devicePixelRatio || 1) : 1;
     this.setupCanvasDPI();
@@ -135,7 +135,7 @@ export class GameEngine {
       this.teamCount = this.userCol + 1;
     }
     this.state = "PLAYING";
-    this.cameraZoom = 1.0;
+    this.cameraZoom = 1.35;
     
     this.operationStatus = 0;
     this.boxSelectMode = false;
