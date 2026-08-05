@@ -170,10 +170,88 @@ html, body {
   padding: 8px;
 }
 
+.hud-left-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: auto;
+}
+
 .hud-left-controls, .hud-right-controls {
   display: flex;
   gap: 8px;
   pointer-events: auto;
+}
+
+.hud-team-pop-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  background: var(--btn-hud-bg);
+  backdrop-filter: blur(14px) saturate(180%);
+  border: 1px solid var(--panel-border);
+  padding: 4px 8px;
+  border-radius: 10px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+  pointer-events: auto;
+}
+
+.team-pop-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  transition: all 0.2s ease;
+}
+
+.team-pop-badge.black {
+  background: rgba(51, 65, 85, 0.6);
+  border-left: 3px solid #64748b;
+  color: #f8fafc;
+}
+.team-pop-badge.green {
+  background: rgba(16, 185, 129, 0.25);
+  border-left: 3px solid #10b981;
+  color: #a7f3d0;
+}
+.team-pop-badge.yellow {
+  background: rgba(245, 158, 11, 0.25);
+  border-left: 3px solid #f59e0b;
+  color: #fde68a;
+}
+.team-pop-badge.purple {
+  background: rgba(139, 92, 246, 0.25);
+  border-left: 3px solid #8b5cf6;
+  color: #ddd6fe;
+}
+.team-pop-badge.red {
+  background: rgba(239, 68, 68, 0.25);
+  border-left: 3px solid #ef4444;
+  color: #fca5a5;
+}
+.team-pop-badge.orange {
+  background: rgba(249, 115, 22, 0.25);
+  border-left: 3px solid #f97316;
+  color: #fed7aa;
+}
+
+.pop-icon {
+  font-size: 11px;
+}
+
+.pop-name {
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.pop-val {
+  font-weight: 800;
+  font-family: 'Outfit', sans-serif;
+  letter-spacing: 0.5px;
 }
 
 .hud-center-group {

@@ -598,6 +598,27 @@ export class GameEngine {
         seg.style.width = isTeamActive ? `${(counts[idx] / totalArea) * 100}%` : "0%";
       }
     });
+
+    // Update Top-Left Live Team Population Counters (Adam Sayısı)
+    let popCounts = [0, 0, 0, 0, 0, 0];
+    for (let i = 0; i < PMAX; i++) {
+      if (this.people[i] && this.people[i].stat > PS_DEAD) {
+        let col = this.people[i].col;
+        if (col >= 0 && col < 6) popCounts[col]++;
+      }
+    }
+
+    teamKeys.forEach((key, idx) => {
+      let popVal = document.getElementById(`pop-count-${key}`);
+      let popBadge = document.getElementById(`pop-badge-${key}`);
+      if (popVal) {
+        popVal.textContent = `${popCounts[idx]}x`;
+      }
+      if (popBadge) {
+        let isTeamActive = idx < (this.teamCount || 4);
+        popBadge.style.display = isTeamActive ? "inline-flex" : "none";
+      }
+    });
   }
 
   peopleAction() {

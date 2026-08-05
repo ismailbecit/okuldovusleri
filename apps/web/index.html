@@ -42,11 +42,23 @@
       <!-- Floating In-Game HUD Overlay -->
       <div id="game-ui-overlay" class="game-ui-overlay hidden">
         <div class="hud-top-bar">
-          <div class="hud-left-controls">
-            <button id="btn-sound" class="btn-hud" title="Ses Aç/Kapat">🔊</button>
-            <button id="btn-settings-hud" class="btn-hud" title="Ayarlar">⚙️</button>
-            <button id="btn-multiselect" class="btn-hud btn-multiselect" title="Çoklu Seçim Modu">📦 ÇOKLU SEÇ</button>
-            <button id="btn-quit" class="btn-hud btn-quit-hud" title="Çıkış">🚪 MENÜ</button>
+          <div class="hud-left-group">
+            <div class="hud-left-controls">
+              <button id="btn-sound" class="btn-hud" title="Ses Aç/Kapat">🔊</button>
+              <button id="btn-settings-hud" class="btn-hud" title="Ayarlar">⚙️</button>
+              <button id="btn-multiselect" class="btn-hud btn-multiselect" title="Çoklu Seçim Modu">📦 ÇOKLU SEÇ</button>
+              <button id="btn-quit" class="btn-hud btn-quit-hud" title="Çıkış">🚪 MENÜ</button>
+            </div>
+
+            <!-- Top Left Team Population Counters Bar -->
+            <div class="hud-team-pop-bar" title="Canlı Adam / Birlik Sayısı">
+              <div id="pop-badge-black" class="team-pop-badge black"><span class="pop-icon">🥋</span> <span class="pop-name">Siyah:</span> <span id="pop-count-black" class="pop-val">0x</span></div>
+              <div id="pop-badge-green" class="team-pop-badge green"><span class="pop-icon">🏃</span> <span class="pop-name">Yeşil:</span> <span id="pop-count-green" class="pop-val">0x</span></div>
+              <div id="pop-badge-yellow" class="team-pop-badge yellow"><span class="pop-icon">🛡️</span> <span class="pop-name">Sarı:</span> <span id="pop-count-yellow" class="pop-val">0x</span></div>
+              <div id="pop-badge-purple" class="team-pop-badge purple"><span class="pop-icon">🥊</span> <span class="pop-name">Mor:</span> <span id="pop-count-purple" class="pop-val">0x</span></div>
+              <div id="pop-badge-red" class="team-pop-badge red"><span class="pop-icon">🔥</span> <span class="pop-name">Kırmızı:</span> <span id="pop-count-red" class="pop-val">0x</span></div>
+              <div id="pop-badge-orange" class="team-pop-badge orange"><span class="pop-icon">⚡</span> <span class="pop-name">Turuncu:</span> <span id="pop-count-orange" class="pop-val">0x</span></div>
+            </div>
           </div>
 
           <!-- Live Territory Control Bar -->
