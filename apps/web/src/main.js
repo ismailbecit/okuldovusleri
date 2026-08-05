@@ -11,6 +11,7 @@ window.addEventListener("load", async () => {
 
   const mpManager = new FirebaseMultiplayerManager();
   const mpModal = new MultiplayerModal(mpManager, game);
+  mpModal.checkUrlRoomJoin();
 
   const btnOpenMp = document.getElementById("btn-open-multiplayer");
   if (btnOpenMp) {

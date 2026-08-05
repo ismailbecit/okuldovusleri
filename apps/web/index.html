@@ -53,19 +53,21 @@
 
             <!-- Top Left Team Population Counters Bar -->
             <div class="hud-team-pop-bar" title="Canlı Birlik / Adam Sayıları">
-              <div class="pop-bar-header"><span>👥 BİRLİKLER</span></div>
-              <div id="pop-badge-black" class="team-pop-badge black"><div class="pop-team-info"><span class="pop-icon">🥋</span> <span class="pop-name">Siyah</span></div> <span id="pop-count-black" class="pop-val">0x</span></div>
-              <div id="pop-badge-green" class="team-pop-badge green"><div class="pop-team-info"><span class="pop-icon">🏃</span> <span class="pop-name">Yeşil</span></div> <span id="pop-count-green" class="pop-val">0x</span></div>
-              <div id="pop-badge-yellow" class="team-pop-badge yellow"><div class="pop-team-info"><span class="pop-icon">🛡️</span> <span class="pop-name">Sarı</span></div> <span id="pop-count-yellow" class="pop-val">0x</span></div>
-              <div id="pop-badge-purple" class="team-pop-badge purple"><div class="pop-team-info"><span class="pop-icon">🥊</span> <span class="pop-name">Mor</span></div> <span id="pop-count-purple" class="pop-val">0x</span></div>
-              <div id="pop-badge-red" class="team-pop-badge red"><div class="pop-team-info"><span class="pop-icon">🔥</span> <span class="pop-name">Kırmızı</span></div> <span id="pop-count-red" class="pop-val">0x</span></div>
-              <div id="pop-badge-orange" class="team-pop-badge orange"><div class="pop-team-info"><span class="pop-icon">⚡</span> <span class="pop-name">Turuncu</span></div> <span id="pop-count-orange" class="pop-val">0x</span></div>
+              <div class="pop-bar-header"><span>👥 BİRLİKLER & OYUNCULAR</span></div>
+              <div id="pop-badge-black" class="team-pop-badge black"><div class="pop-team-info"><span class="pop-icon">🥋</span> <span id="pop-name-black" class="pop-name">Siyah</span></div> <span id="pop-count-black" class="pop-val">0x</span></div>
+              <div id="pop-badge-green" class="team-pop-badge green"><div class="pop-team-info"><span class="pop-icon">🏃</span> <span id="pop-name-green" class="pop-name">Yeşil</span></div> <span id="pop-count-green" class="pop-val">0x</span></div>
+              <div id="pop-badge-yellow" class="team-pop-badge yellow"><div class="pop-team-info"><span class="pop-icon">🛡️</span> <span id="pop-name-yellow" class="pop-name">Sarı</span></div> <span id="pop-count-yellow" class="pop-val">0x</span></div>
+              <div id="pop-badge-purple" class="team-pop-badge purple"><div class="pop-team-info"><span class="pop-icon">🥊</span> <span id="pop-name-purple" class="pop-name">Mor</span></div> <span id="pop-count-purple" class="pop-val">0x</span></div>
+              <div id="pop-badge-red" class="team-pop-badge red"><div class="pop-team-info"><span class="pop-icon">🔥</span> <span id="pop-name-red" class="pop-name">Kırmızı</span></div> <span id="pop-count-red" class="pop-val">0x</span></div>
+              <div id="pop-badge-orange" class="team-pop-badge orange"><div class="pop-team-info"><span class="pop-icon">⚡</span> <span id="pop-name-orange" class="pop-name">Turuncu</span></div> <span id="pop-count-orange" class="pop-val">0x</span></div>
             </div>
           </div>
 
           <!-- Live Territory Control Bar -->
           <div class="hud-center-group">
             <div id="game-status-msg" class="status-pill">Siyah Takım Oyuna Başladı!</div>
+            <div id="hud-online-timer" class="status-pill online-timer-pill" style="display: none;">⏱️ MAÇ SÜRESİ: 15:00</div>
+            <div id="hud-online-status" class="status-pill online-timer-pill" style="display: none; background: rgba(5, 150, 105, 0.85);">🟢 CANLI (24ms)</div>
             <div class="territory-control-bar" title="Canlı Bölge Kontrolü">
               <div id="bar-black" class="bar-segment black"></div>
               <div id="bar-green" class="bar-segment green"></div>
@@ -119,20 +121,36 @@
         </div>
       </div>
 
-      <!-- Faction Select Overlay -->
-      <div id="select-screen" class="overlay-screen hidden">
-        <div class="select-card">
-          <div class="brand-title">
-            <span class="brand-icon">🏫</span>
-            <h2>OKUL DÖVÜŞLERİ</h2>
+      <!-- Minimalist Gamer Launcher & Faction Select Overlay -->
+      <div id="select-screen" class="overlay-screen launcher-overlay hidden">
+        <!-- Top Sleek Header Bar -->
+        <header class="launcher-header">
+          <div class="launcher-brand">
+            <span class="brand-badge-icon">🏫</span>
+            <div class="brand-titles">
+              <h1 class="brand-main-title">OKUL DÖVÜŞLERİ</h1>
+              <span class="brand-subtitle">LIVE RTS SIMULATOR</span>
+            </div>
           </div>
-          <p class="select-desc">Tarafını seç, müdürün odasını ele geçir ve okul bahçesini yönet!</p>
 
           <div class="match-mode-selector">
             <span class="mode-label">⚔️ SAVAŞ MODU:</span>
-            <button class="btn-mode-pill opt-teams" data-teams="2">2'Lİ (1v1 DÜELLO)</button>
-            <button class="btn-mode-pill opt-teams active" data-teams="4">4'LÜ (KLASİK HARP)</button>
-            <button class="btn-mode-pill opt-teams" data-teams="6">6'LI (MEGA ÇATIŞMA)</button>
+            <button class="btn-mode-pill opt-teams" data-teams="2">2'Lİ (1v1)</button>
+            <button class="btn-mode-pill opt-teams active" data-teams="4">4'LÜ (KLASİK)</button>
+            <button class="btn-mode-pill opt-teams" data-teams="6">6'LI (MEGA)</button>
+          </div>
+
+          <div class="launcher-top-actions">
+            <button id="btn-open-multiplayer" class="btn-launcher btn-online-trigger">🌐 ONLINE</button>
+            <button id="btn-open-customizer" class="btn-launcher btn-customizer-trigger">✨ KARAKTER</button>
+            <button id="btn-open-settings" class="btn-launcher">⚙️ AYARLAR</button>
+          </div>
+        </header>
+
+        <!-- Bottom Faction Selection Dock -->
+        <footer class="launcher-bottom-dock">
+          <div class="dock-header">
+            <span class="dock-prompt">TAKIMINI SEÇ VE DÖVÜŞE KATIL</span>
           </div>
 
           <div class="factions-grid">
@@ -144,7 +162,7 @@
                 <span>CAN: <strong>20 HP</strong></span>
                 <span>HASAR: <strong>4 DMG</strong></span>
               </div>
-              <button class="btn-select">SEÇ</button>
+              <button class="btn-select">SAVAŞA KATIL ➔</button>
             </div>
 
             <div class="faction-card" data-col="1">
@@ -155,7 +173,7 @@
                 <span>CAN: <strong>10 HP</strong></span>
                 <span>DOĞMA: <strong>3x HIZLI</strong></span>
               </div>
-              <button class="btn-select">SEÇ</button>
+              <button class="btn-select">SAVAŞA KATIL ➔</button>
             </div>
 
             <div class="faction-card" data-col="2">
@@ -166,7 +184,7 @@
                 <span>CAN: <strong>25 HP (TANK)</strong></span>
                 <span>HASAR: <strong>3 DMG</strong></span>
               </div>
-              <button class="btn-select">SEÇ</button>
+              <button class="btn-select">SAVAŞA KATIL ➔</button>
             </div>
 
             <div class="faction-card" data-col="3">
@@ -177,7 +195,7 @@
                 <span>CAN: <strong>15 HP</strong></span>
                 <span>HASAR: <strong>5 DMG (GÜÇLÜ)</strong></span>
               </div>
-              <button class="btn-select">SEÇ</button>
+              <button class="btn-select">SAVAŞA KATIL ➔</button>
             </div>
 
             <div class="faction-card" data-col="4">
@@ -188,7 +206,7 @@
                 <span>CAN: <strong>18 HP</strong></span>
                 <span>HASAR: <strong>4 DMG (ALEV)</strong></span>
               </div>
-              <button class="btn-select">SEÇ</button>
+              <button class="btn-select">SAVAŞA KATIL ➔</button>
             </div>
 
             <div class="faction-card" data-col="5">
@@ -199,16 +217,10 @@
                 <span>CAN: <strong>22 HP</strong></span>
                 <span>HASAR: <strong>3 DMG (YILDIRIM)</strong></span>
               </div>
-              <button class="btn-select">SEÇ</button>
+              <button class="btn-select">SAVAŞA KATIL ➔</button>
             </div>
           </div>
-
-          <div class="menu-bottom-row">
-            <button id="btn-open-multiplayer" class="btn-primary btn-online-trigger">🌐 ONLINE OYNA (FIREBASE)</button>
-            <button id="btn-open-customizer" class="btn-secondary btn-customizer-trigger">✨ KARAKTERİNİ TASARLA</button>
-            <button id="btn-open-settings" class="btn-secondary">⚙️ OYUN AYARLARI</button>
-          </div>
-        </div>
+        </footer>
       </div>
 
       <!-- Character Simulator & Customizer Overlay -->

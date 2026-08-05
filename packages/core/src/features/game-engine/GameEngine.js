@@ -9,6 +9,22 @@ import {
   TEAM_NAMES, TEAM_COLORS, TEAM_EMOJIS, ROLE_EMOJIS
 } from "./constants.js";
 
+function createPRNG(seedString) {
+  let str = String(seedString || "default_seed");
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  let s = h >>> 0;
+  return function() {
+    s = (s ^ (s << 13)) >>> 0;
+    s = (s ^ (s >>> 17)) >>> 0;
+    s = (s ^ (s << 5)) >>> 0;
+    return (s >>> 0) / 4294967296;
+  };
+}
+
 /**
  * OKUL DÖVÜŞLERİ - High-Performance RTS Engine
  */
@@ -122,6 +138,7 @@ export class GameEngine {
     this.setTheme(this.theme || "dark");
     this.setupEvents();
     await this.assets.loadAll();
+    this.startDemoSimulation();
     if (typeof requestAnimationFrame !== "undefined") {
       requestAnimationFrame((t) => this.loop(t));
     }
@@ -132,13 +149,191 @@ export class GameEngine {
     return this.bmap[by][bx].pat !== 0;
   }
 
-  startNewGame(userCol) {
+  startDemoSimulation() {
+    this.userCol = -1;
+    this.state = "TITLE_DEMO";
+    this.cameraZoom = 1.15;
+    this.demoAngle = 0;
+
+    this.operationStatus = 0;
+    this.boxSelectMode = false;
+    if (typeof document !== "undefined") {
+      const btnMulti = document.getElementById("btn-multiselect");
+      if (btnMulti) btnMulti.classList.remove("active");
+      const btnCancel = document.getElementById("btn-cancel");
+      if (btnCancel) btnCancel.classList.add("hidden");
+    }
+
+    this.rect = { startX: 0, startY: 0, endX: 0, endY: 0, x1: 0, y1: 0, x2: 0, y2: 0, visible: false };
+    this.cursor.visible = false;
+    this.arrow.visible = false;
+
+    this.damageTexts = [];
+    this.activeCrate = null;
+    this.crateDropTimer = 300;
+    this.bellTimer = 1200;
+    this.recessActiveTimer = 0;
+    this.teamKills = [0, 0, 0, 0, 0, 0];
+
+    this.principalOwner = -1;
+    this.abilityCooldowns = { frenzy: 0, shield: 0, rally: 0, heal: 0 };
+    this.activeBuffs = { frenzyTimer: 0, shieldTimer: 0 };
+
+    this.tickInterval = 1000 / (18 * this.gameSpeedMult);
+
+    this.mapPat = [
+      { areatype: 0, col: -1 },
+      { areatype: 1, col: 0 },
+      { areatype: 1, col: 1 },
+      { areatype: 1, col: 2 },
+      { areatype: 1, col: 3 },
+      { areatype: 1, col: 4 },
+      { areatype: 1, col: 5 },
+      { areatype: 2, col: -1 },
+      { areatype: 3, col: -1 }
+    ];
+
+    this.bmap = Array.from({ length: BSIZE }, () => Array.from({ length: BSIZE }, () => ({ pat: 0, n: -1 })));
+
+    let jun = [1, 2, 3, 4];
+    for (let i = 0; i < 4; i++) {
+      let r = Math.floor(this.getRandom() * 4);
+      let tmp = jun[r];
+      jun[r] = jun[i];
+      jun[i] = tmp;
+    }
+
+    let c = 0;
+    for (let i = 0; i < 2; i++) {
+      for (let j = 0; j < 2; j++) {
+        let s = BSIZE - 1;
+        this.bmap[i * s][j * s].pat = jun[c];
+        c++;
+      }
+    }
+
+    this.bmap[7][7].pat = 8;
+    this.bmap[7][8].pat = 8;
+    this.bmap[8][7].pat = 8;
+    this.bmap[8][8].pat = 8;
+
+    let maxTerr = Math.floor(0.25 * BSIZE * BSIZE);
+    let createdTerr = 4;
+    while (createdTerr < maxTerr) {
+      let rx = Math.floor(this.getRandom() * BSIZE);
+      let ry = Math.floor(this.getRandom() * BSIZE);
+      if (this.bmap[ry][rx].pat === 0) {
+        this.bmap[ry][rx].pat = 7;
+        createdTerr++;
+      }
+    }
+
+    this.area = [];
+    c = 0;
+    for (let i = 0; i < BSIZE; i++) {
+      for (let j = 0; j < BSIZE; j++) {
+        let p = this.bmap[i][j].pat;
+        if (p !== 0) {
+          this.area[c] = {
+            bx: j,
+            by: i,
+            areatype: this.mapPat[p].areatype,
+            col: this.mapPat[p].col,
+            val: [0, 0, 0, 0, 0, 0]
+          };
+          this.bmap[i][j].n = c;
+          c++;
+        }
+      }
+    }
+    this.areaMax = c;
+
+    this.smap = Array.from({ length: SSIZE }, (_, i) => 
+      Array.from({ length: SSIZE }, (_, j) => ({ pn: -1, prio: (i + j) * SSIZE + j }))
+    );
+
+    const baseCoords = [
+      { bx: 2, by: 2 },
+      { bx: 13, by: 13 },
+      { bx: 13, by: 2 },
+      { bx: 2, by: 13 },
+      { bx: 7, by: 2 },
+      { bx: 7, by: 13 }
+    ];
+
+    let targetCount = this.teamCount || 4;
+    let activeTeamIndices = [];
+    for (let col = 0; col < targetCount; col++) {
+      activeTeamIndices.push(col);
+    }
+
+    this.player = Array.from({ length: 6 }, (_, col) => ({
+      exist: activeTeamIndices.includes(col) ? 1 : 0,
+      basex: baseCoords[col].bx,
+      basey: baseCoords[col].by,
+      people_cnt: 0,
+      appear_cnt: 0
+    }));
+
+    for (let c of activeTeamIndices) {
+      let bx = baseCoords[c].bx;
+      let by = baseCoords[c].by;
+      this.bmap[by][bx].pat = c + 1;
+    }
+
+    this.people = UnitManager.createInitialPeople();
+
+    this.stageX = this.logicalW / 2;
+    this.stageY = this.logicalH / 2 - 140;
+
+    for (let i of activeTeamIndices) {
+      if (this.player[i].exist) {
+        for (let j = 0; j < 5; j++) {
+          this.addPeople(i, false);
+        }
+      }
+    }
+
+    if (typeof document !== "undefined") {
+      const selectScreen = document.getElementById("select-screen");
+      const customizerScreen = document.getElementById("customizer-screen");
+      const settingsScreen = document.getElementById("settings-screen");
+      const gameUiOverlay = document.getElementById("game-ui-overlay");
+      const modalScreen = document.getElementById("modal-screen");
+
+      if (selectScreen) selectScreen.classList.remove("hidden");
+      if (customizerScreen) customizerScreen.classList.add("hidden");
+      if (settingsScreen) settingsScreen.classList.add("hidden");
+      if (gameUiOverlay) gameUiOverlay.classList.add("hidden");
+      if (modalScreen) modalScreen.classList.add("hidden");
+    }
+  }
+
+  isTeamHuman(col) {
+    if (this.isOnlineMatch && this.multiplayerManager && this.multiplayerManager.roomData && this.multiplayerManager.roomData.players) {
+      const players = Object.values(this.multiplayerManager.roomData.players);
+      return players.some(pl => pl.team === col);
+    }
+    return col === this.userCol;
+  }
+
+  getRandom() {
+    return this.rng ? this.rng() : Math.random();
+  }
+
+  startNewGame(userCol = 0, mapSeed = null) {
     this.userCol = userCol;
     if (this.userCol >= (this.teamCount || 4)) {
       this.teamCount = this.userCol + 1;
     }
+    if (this.isOnlineMatch && mapSeed) {
+      this.rng = createPRNG(mapSeed);
+    } else {
+      this.rng = Math.random;
+    }
     this.state = "PLAYING";
-    this.cameraZoom = 1.35;
+    let isMobile = typeof window !== "undefined" && window.innerWidth < 768;
+    this.cameraZoom = isMobile ? 1.45 : 1.35;
     
     this.operationStatus = 0;
     this.boxSelectMode = false;
@@ -186,7 +381,7 @@ export class GameEngine {
 
     let jun = [1, 2, 3, 4];
     for (let i = 0; i < 4; i++) {
-      let r = Math.floor(Math.random() * 4);
+      let r = Math.floor(this.getRandom() * 4);
       let tmp = jun[r];
       jun[r] = jun[i];
       jun[i] = tmp;
@@ -218,8 +413,8 @@ export class GameEngine {
     let maxTerr = Math.floor(0.25 * BSIZE * BSIZE);
     let createdTerr = 4;
     while (createdTerr < maxTerr) {
-      let rx = Math.floor(Math.random() * BSIZE);
-      let ry = Math.floor(Math.random() * BSIZE);
+      let rx = Math.floor(this.getRandom() * BSIZE);
+      let ry = Math.floor(this.getRandom() * BSIZE);
       if (this.bmap[ry][rx].pat === 0) {
         this.bmap[ry][rx].pat = 7;
         createdTerr++;
@@ -260,12 +455,13 @@ export class GameEngine {
     ];
 
     let targetCount = this.teamCount || 4;
-    let activeTeamIndices = [this.userCol];
-    for (let c = 0; c < 6; c++) {
-      if (activeTeamIndices.length >= targetCount) break;
-      if (!activeTeamIndices.includes(c)) {
-        activeTeamIndices.push(c);
-      }
+    if (this.isOnlineMatch && this.multiplayerManager?.roomData?.maxPlayers) {
+      targetCount = this.multiplayerManager.roomData.maxPlayers;
+    }
+    
+    let activeTeamIndices = [];
+    for (let t = 0; t < targetCount; t++) {
+      activeTeamIndices.push(t);
     }
 
     this.player = Array.from({ length: 6 }, (_, col) => ({
@@ -284,8 +480,8 @@ export class GameEngine {
 
     this.people = UnitManager.createInitialPeople();
 
-    let bx = this.player[this.userCol].basex;
-    let by = this.player[this.userCol].basey;
+    let bx = this.player[this.userCol]?.basex || 2;
+    let by = this.player[this.userCol]?.basey || 2;
     let xx = bx * 48 - by * 48;
     let yy = by * 24 + bx * 24;
     this.stageX = this.logicalW / 2 - xx;
@@ -295,7 +491,7 @@ export class GameEngine {
     for (let i of activeTeamIndices) {
       if (this.player[i].exist) {
         for (let j = 0; j < 3; j++) {
-          this.addPeople(i, j === 0 && i === this.userCol);
+          this.addPeople(i, j === 0);
         }
       }
     }
@@ -339,43 +535,21 @@ export class GameEngine {
     if (this.state !== "PLAYING") return;
     if (this.abilityCooldowns[type] > 0) return;
 
-    if (type === "frenzy") {
-      this.activeBuffs.frenzyTimer = 144;
-      this.abilityCooldowns.frenzy = 540;
-      this.triggerEmojiReaction("🔥");
-      this.setStatusMsg("🔥 ÇILGINLIK AKTİF! Hız & Güç +%50!");
-      this.sounds.play("message");
-    } else if (type === "shield") {
-      this.activeBuffs.shieldTimer = 108;
-      this.abilityCooldowns.shield = 540;
-      this.triggerEmojiReaction("🛡️");
-      this.setStatusMsg("🛡️ KALKAN AKTİF! Hasar Koruması %50!");
-      this.sounds.play("message");
-    } else if (type === "rally") {
-      this.abilityCooldowns.rally = 450;
-      let bx = this.player[this.userCol].basex;
-      let by = this.player[this.userCol].basey;
-      for (let i = 0; i < PMAX; i++) {
-        if (this.people[i].stat > PS_DEAD && this.people[i].col === this.userCol) {
-          this.startWalk(i, bx, by, -1, true);
-        }
-      }
-      this.triggerEmojiReaction("⚡");
-      this.setStatusMsg("⚡ TÜM BİRLİKLER HÜCUMA GEÇTİ!");
-      this.sounds.play("tomove");
-    } else if (type === "heal") {
-      this.abilityCooldowns.heal = 630;
-      for (let i = 0; i < PMAX; i++) {
-        if (this.people[i].stat > PS_DEAD && this.people[i].col === this.userCol) {
-          this.people[i].hp = this.people[i].mhp;
-          this.people[i].levelupFrame = 1;
-        }
-      }
-      this.triggerEmojiReaction("🏥");
-      this.setStatusMsg("🏥 OKUL REVİRİ: Tüm Canlar Yenilendi!");
-      this.sounds.play("select");
+    if (this.isOnlineMatch && this.multiplayerManager) {
+      this.multiplayerManager.sendAbilityOrder(type);
     }
 
+    if (type === "frenzy") {
+      this.abilityCooldowns.frenzy = 540;
+    } else if (type === "shield") {
+      this.abilityCooldowns.shield = 540;
+    } else if (type === "rally") {
+      this.abilityCooldowns.rally = 450;
+    } else if (type === "heal") {
+      this.abilityCooldowns.heal = 630;
+    }
+
+    this.triggerAbilityForTeam(this.userCol, type);
     this.updateAbilityButtonsUI();
   }
 
@@ -445,12 +619,16 @@ export class GameEngine {
     if (type === "frenzy") {
       this.setStatusMsg(`🔥 ${TEAM_NAMES[team]} Takımı ÇILGINLIK Kullanıyor!`);
       this.triggerEmojiForTeam(team, "🔥");
+      if (team === this.userCol) this.activeBuffs.frenzyTimer = 144;
+      this.sounds.play("message");
     } else if (type === "shield") {
       this.setStatusMsg(`🛡️ ${TEAM_NAMES[team]} Takımı KALKAN Kullanıyor!`);
       this.triggerEmojiForTeam(team, "🛡️");
+      if (team === this.userCol) this.activeBuffs.shieldTimer = 108;
+      this.sounds.play("message");
     } else if (type === "rally") {
-      let bx = this.player[team].basex;
-      let by = this.player[team].basey;
+      let bx = this.player[team]?.basex || 2;
+      let by = this.player[team]?.basey || 2;
       for (let i = 0; i < PMAX; i++) {
         if (this.people[i].stat > PS_DEAD && this.people[i].col === team) {
           this.startWalk(i, bx, by, -1, true);
@@ -458,6 +636,7 @@ export class GameEngine {
       }
       this.triggerEmojiForTeam(team, "⚡");
       this.setStatusMsg(`⚡ ${TEAM_NAMES[team]} Takımı Hücuma Geçti!`);
+      this.sounds.play("tomove");
     } else if (type === "heal") {
       for (let i = 0; i < PMAX; i++) {
         if (this.people[i].stat > PS_DEAD && this.people[i].col === team) {
@@ -467,6 +646,7 @@ export class GameEngine {
       }
       this.triggerEmojiForTeam(team, "🏥");
       this.setStatusMsg(`🏥 ${TEAM_NAMES[team]} Takımı Can Yeniledi!`);
+      this.sounds.play("select");
     }
   }
 
@@ -479,9 +659,66 @@ export class GameEngine {
     }
   }
 
+  updateOnlineTimerUI() {
+    if (typeof document === "undefined") return;
+    const timerEl = document.getElementById("hud-online-timer");
+    if (!timerEl) return;
+
+    if (this.isOnlineMatch && this.multiplayerManager?.roomData?.startedAt) {
+      timerEl.style.display = "inline-flex";
+      const startedAt = this.multiplayerManager.roomData.startedAt;
+      const elapsedMs = Date.now() - startedAt;
+      const totalMatchMs = 15 * 60 * 1000; // 15 minutes limit
+      const remainingMs = Math.max(0, totalMatchMs - elapsedMs);
+
+      const mins = Math.floor(remainingMs / 60000);
+      const secs = Math.floor((remainingMs % 60000) / 1000);
+      const formatted = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+      
+      timerEl.textContent = `⏱️ MAÇ SÜRESİ: ${formatted}`;
+
+      const onlineStatusEl = document.getElementById("hud-online-status");
+      if (onlineStatusEl) {
+        onlineStatusEl.style.display = "inline-flex";
+        onlineStatusEl.textContent = `🟢 CANLI`;
+      }
+
+      if (remainingMs <= 5 * 60 * 1000) {
+        let minsLeft = remainingMs / 60000;
+        this.lateGameBuffMult = 1 + ((5 - minsLeft) / 5); 
+        this.tickInterval = 1000 / (18 * this.gameSpeedMult * this.lateGameBuffMult);
+        if (!this.lateGameNotified) {
+          this.lateGameNotified = true;
+          this.setStatusMsg("⚠️ SON 5 DAKİKA! OYUNCULAR HIZLANIP GÜÇLENİYOR!");
+          this.sounds.play("message");
+        }
+      } else {
+        this.lateGameBuffMult = 1.0;
+        this.lateGameNotified = false;
+        this.tickInterval = 1000 / (18 * this.gameSpeedMult);
+      }
+    } else {
+      timerEl.style.display = "none";
+      const onlineStatusEl = document.getElementById("hud-online-status");
+      if (onlineStatusEl) onlineStatusEl.style.display = "none";
+      
+      this.lateGameBuffMult = 1.0;
+    }
+  }
+
+  async leaveOnlineMatch() {
+    if (this.multiplayerManager) {
+      await this.multiplayerManager.leaveRoom();
+    }
+    this.isOnlineMatch = false;
+    this.multiplayerManager = null;
+    this.setStatusMsg("🤖 Çevrimiçi maçtan ayrıldınız. Birlikleriniz BOT olarak devam ediyor.");
+    this.startDemoSimulation();
+  }
+
   addDamageText(x, y, text, color) {
     this.damageTexts.push({
-      x: x + (Math.random() * 12 - 6),
+      x: x + (this.getRandom() * 12 - 6),
       y: y - 20,
       text: text,
       color: color,
@@ -493,15 +730,15 @@ export class GameEngine {
     const particleCount = isCrit ? 12 : 8;
     const particles = [];
     for (let i = 0; i < particleCount; i++) {
-      const angle = (Math.PI * 2 / particleCount) * i + (Math.random() * 0.4 - 0.2);
-      const speed = (isCrit ? 4.5 : 2.8) + Math.random() * 2;
+      const angle = (Math.PI * 2 / particleCount) * i + (this.getRandom() * 0.4 - 0.2);
+      const speed = (isCrit ? 4.5 : 2.8) + this.getRandom() * 2;
       particles.push({
         x: 0,
         y: 0,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed - 0.5,
         color: isCrit ? (i % 2 === 0 ? "#fbbf24" : "#f59e0b") : (i % 2 === 0 ? "#ef4444" : "#38bdf8"),
-        size: isCrit ? (3.5 + Math.random() * 2) : (2 + Math.random() * 1.5)
+        size: isCrit ? (3.5 + this.getRandom() * 2) : (2 + this.getRandom() * 1.5)
       });
     }
 
@@ -511,7 +748,7 @@ export class GameEngine {
       isCrit,
       timer: 16,
       maxTimer: 16,
-      slashAngle: (Math.random() * 0.6 - 0.3) - Math.PI / 4,
+      slashAngle: (this.getRandom() * 0.6 - 0.3) - Math.PI / 4,
       particles
     });
   }
@@ -532,10 +769,10 @@ export class GameEngine {
     p.stat = PS_STAND;
     p.cx = cx;
     p.cy = cy;
-    p.cnt = 10 + Math.random() * 20;
-    p.dir = Math.floor(Math.random() * 4);
+    p.cnt = 10 + this.getRandom() * 20;
+    p.dir = Math.floor(this.getRandom() * 4);
     p.pickup = 0;
-    p.role = Math.floor(Math.random() * 3);
+    p.role = Math.floor(this.getRandom() * 3);
     p.isUserOrdered = false;
 
     p.isCaptain = isCaptain;
@@ -600,7 +837,7 @@ export class GameEngine {
     }
 
     if (validSpots.length === 0) return;
-    let r = Math.floor(Math.random() * validSpots.length);
+    let r = Math.floor(this.getRandom() * validSpots.length);
     this.appearPeople(freePn, validSpots[r].cx, validSpots[r].cy, col, isCaptain);
   }
 
@@ -629,7 +866,13 @@ export class GameEngine {
   }
 
   update() {
-    if (this.state !== "PLAYING") return;
+    if (this.state !== "PLAYING" && this.state !== "TITLE_DEMO") return;
+
+    if (this.state === "TITLE_DEMO") {
+      this.demoAngle = (this.demoAngle || 0) + 0.0025;
+      this.stageX = (this.logicalW / 2) + Math.cos(this.demoAngle) * 90;
+      this.stageY = (this.logicalH / 2 - 140) + Math.sin(this.demoAngle * 0.7) * 45;
+    }
 
     for (let key in this.abilityCooldowns) {
       if (this.abilityCooldowns[key] > 0) this.abilityCooldowns[key]--;
@@ -645,10 +888,83 @@ export class GameEngine {
     this.comOrders();
     this.checkAddPeople();
     this.updateTerritoryBarUI();
+    this.updateOnlineTimerUI();
+
+    if (this.isOnlineMatch && this.multiplayerManager && this.multiplayerManager.isHost) {
+      if (!this.syncTicker) this.syncTicker = 0;
+      this.syncTicker++;
+      if (this.syncTicker > 120) { // Sync every ~6-7 seconds
+        this.syncTicker = 0;
+        this.broadcastStateSync();
+      }
+    }
+  }
+
+  broadcastStateSync() {
+    let syncData = [];
+    for (let i = 0; i < PMAX; i++) {
+      if (this.people[i].stat > PS_DEAD) {
+        let sd = {
+          i: i,
+          s: this.people[i].stat,
+          x: Math.floor(this.people[i].x),
+          y: Math.floor(this.people[i].y),
+          hp: Math.floor(this.people[i].hp),
+          mhp: this.people[i].mhp,
+          c: this.people[i].col,
+          r: this.people[i].role,
+          rnk: this.people[i].rank,
+          t: this.people[i].target_pn
+        };
+        if (this.people[i].isCaptain) {
+          sd.ic = 1;
+          sd.cn = this.people[i].captainName;
+          sd.ca = this.people[i].captainAcc;
+        }
+        syncData.push(sd);
+      }
+    }
+    this.multiplayerManager.sendStateSync(syncData);
+  }
+
+  applyStateSync(syncData) {
+    if (!this.isOnlineMatch || this.multiplayerManager?.isHost || !syncData) return;
+    let aliveIds = new Set();
+    syncData.forEach(data => {
+      aliveIds.add(data.i);
+      const p = this.people[data.i];
+      if (p.stat <= PS_DEAD && data.s > PS_DEAD) {
+        p.cx = Math.floor(data.x / 12);
+        p.cy = Math.floor(data.y / 6);
+      }
+      p.stat = data.s;
+      p.x = data.x;
+      p.y = data.y;
+      p.hp = data.hp;
+      if (data.mhp) p.mhp = data.mhp;
+      p.col = data.c;
+      if (data.t !== undefined) p.target_pn = data.t;
+      if (data.r !== undefined) p.role = data.r;
+      if (data.rnk !== undefined) p.rank = data.rnk;
+      if (data.ic) {
+        p.isCaptain = true;
+        p.captainName = data.cn || p.captainName;
+        p.captainAcc = data.ca || p.captainAcc;
+      }
+    });
+    
+    for (let i = 0; i < PMAX; i++) {
+      if (this.people[i].stat > PS_DEAD && !aliveIds.has(i)) {
+        this.people[i].stat = PS_DEAD;
+      }
+    }
   }
 
   updateTerritoryBarUI() {
     if (typeof document === "undefined") return;
+    this.uiThrottleTick = (this.uiThrottleTick || 0) + 1;
+    if (this.uiThrottleTick % 6 !== 0) return;
+
     let counts = [0, 0, 0, 0, 0, 0];
     let totalArea = 0;
 
@@ -678,11 +994,33 @@ export class GameEngine {
       }
     }
 
+    const onlinePlayersMap = {};
+    if (this.isOnlineMatch && this.multiplayerManager?.roomData?.players) {
+      Object.values(this.multiplayerManager.roomData.players).forEach(p => {
+        onlinePlayersMap[p.team] = p;
+      });
+    }
+
     teamKeys.forEach((key, idx) => {
       let popVal = document.getElementById(`pop-count-${key}`);
       let popBadge = document.getElementById(`pop-badge-${key}`);
+      let popName = document.getElementById(`pop-name-${key}`);
+
       if (popVal) {
-        popVal.textContent = `${popCounts[idx]}x`;
+        popVal.textContent = `${popCounts[idx]} 👤`;
+      }
+      if (popName) {
+        if (this.isOnlineMatch) {
+          const onlinePlayer = onlinePlayersMap[idx];
+          if (onlinePlayer) {
+            const isMe = this.multiplayerManager?.user?.uid === onlinePlayer.uid;
+            popName.textContent = `${onlinePlayer.isHost ? '👑' : '👤'} ${onlinePlayer.name}${isMe ? ' (Siz)' : ''}`;
+          } else {
+            popName.textContent = `🤖 BOT (${TEAM_NAMES[idx]})`;
+          }
+        } else {
+          popName.textContent = idx === this.userCol ? `${TEAM_NAMES[idx]} (Siz)` : TEAM_NAMES[idx];
+        }
       }
       if (popBadge) {
         let isTeamActive = idx < (this.teamCount || 4);
@@ -743,7 +1081,7 @@ export class GameEngine {
   startStand(pn) {
     const p = this.people[pn];
     p.stat = PS_STAND;
-    p.cnt = 20 + Math.random() * 30;
+    p.cnt = 20 + this.getRandom() * 30;
     p.hc = 0;
     p.pat = 10;
     p.x = p.cx * 12 - p.cy * 12;
@@ -754,7 +1092,7 @@ export class GameEngine {
   startSit(pn) {
     const p = this.people[pn];
 
-    if (p.isUserOrdered || p.col === this.userCol) {
+    if (p.isUserOrdered || this.isTeamHuman(p.col)) {
       p.isUserOrdered = false;
     } else {
       let targets = [];
@@ -762,7 +1100,7 @@ export class GameEngine {
         if (i !== pn && this.people[i].stat > PS_DEAD && this.people[i].col !== p.col) {
           let dist = Math.abs(this.people[i].cx - p.cx) + Math.abs(this.people[i].cy - p.cy);
           if (dist <= 10) {
-            if (!(p.col !== this.userCol && this.top >= 0 && p.col !== this.top && this.people[i].col !== this.top)) {
+            if (!(!this.isTeamHuman(p.col) && this.top >= 0 && p.col !== this.top && this.people[i].col !== this.top)) {
               targets.push(i);
             }
           }
@@ -770,15 +1108,15 @@ export class GameEngine {
       }
 
       if (targets.length > 0) {
-        let r = Math.floor(Math.random() * targets.length);
+        let r = Math.floor(this.getRandom() * targets.length);
         this.startWalk(pn, 0, 0, targets[r], false);
         return;
       }
     }
 
     p.stat = PS_SIT;
-    p.cnt = 30 + Math.random() * 20;
-    p.pat = 13 + Math.floor(Math.random() * 3);
+    p.cnt = 30 + this.getRandom() * 20;
+    p.pat = 13 + Math.floor(this.getRandom() * 3);
     p.bx = Math.floor(p.cx / 4);
     p.by = Math.floor(p.cy / 4);
     p.area_num = this.bmap[p.by][p.bx].n;
@@ -874,8 +1212,8 @@ export class GameEngine {
         by = bestBy;
       }
 
-      p.dest_sx = bx * 4 + Math.floor(Math.random() * 4);
-      p.dest_sy = by * 4 + Math.floor(Math.random() * 4);
+      p.dest_sx = bx * 4 + Math.floor(this.getRandom() * 4);
+      p.dest_sy = by * 4 + Math.floor(this.getRandom() * 4);
     } else {
       let target = this.people[t];
       if (Math.abs(target.cx - p.cx) + Math.abs(target.cy - p.cy) <= 1) {
@@ -891,7 +1229,7 @@ export class GameEngine {
     }
 
     p.hc = 0;
-    p.pat = Math.floor(Math.random() * 10);
+    p.pat = Math.floor(this.getRandom() * 10);
     this.startTurn(pn);
   }
 
@@ -1015,7 +1353,7 @@ export class GameEngine {
   startWait(pn) {
     const p = this.people[pn];
     p.stat = PS_WAIT;
-    p.cnt = 10 + Math.random() * 20;
+    p.cnt = 10 + this.getRandom() * 20;
     p.hc = 0;
     p.pat = 10;
   }
@@ -1059,13 +1397,16 @@ export class GameEngine {
           p.cnt = 10;
 
           if (!this.targetExist(pn, t)) return;
-          if (Math.random() * 10 < 5) return;
+          if (this.getRandom() * 10 < 5) return;
 
           target.pat = 20;
           target.fs = 3;
           target.cnt = 5;
 
           let dmg = p.punch;
+          if (this.lateGameBuffMult && this.lateGameBuffMult > 1) {
+            dmg = Math.floor(dmg * this.lateGameBuffMult);
+          }
           if (p.rank > 0) dmg += 2;
           if (p.col === this.principalOwner) dmg += 2;
           if (p.col === this.userCol && this.activeBuffs.frenzyTimer > 0) dmg += 2;
@@ -1191,6 +1532,17 @@ export class GameEngine {
   }
 
   onAnnihilated(col) {
+    if (this.state === "TITLE_DEMO") {
+      let aliveCnt = 0;
+      for (let i = 0; i < (this.teamCount || 4); i++) {
+        if (this.player[i].exist) aliveCnt++;
+      }
+      if (aliveCnt <= 1) {
+        this.startDemoSimulation();
+      }
+      return;
+    }
+
     let aliveCnt = 0;
     for (let i = 0; i < 4; i++) {
       if (this.player[i].exist) aliveCnt++;
@@ -1211,6 +1563,7 @@ export class GameEngine {
   }
 
   showMatchSummaryModal(title, desc) {
+    if (this.state === "TITLE_DEMO") return;
     if (typeof document === "undefined") return;
     const titleEl = document.getElementById("modal-title");
     const descEl = document.getElementById("modal-desc");
@@ -1274,20 +1627,20 @@ export class GameEngine {
     let pn = this.pnCom;
     const p = this.people[pn];
 
-    if (p.stat <= PS_DEAD || p.isUserOrdered || p.col === this.userCol) return;
+    if (p.stat <= PS_DEAD || p.isUserOrdered || this.isTeamHuman(p.col)) return;
     if (p.stat !== PS_SIT && p.stat !== PS_STAND) return;
 
     if (p.donothing < 60) return;
 
     let col = p.col;
 
-    if (this.principalOwner !== col && Math.random() < 0.2) {
+    if (this.principalOwner !== col && this.getRandom() < 0.2) {
       this.startWalk(pn, 7, 7, -1, false);
       p.donothing = 0;
       return;
     }
 
-    if (this.activeCrate && Math.random() < 0.4) {
+    if (this.activeCrate && this.getRandom() < 0.4) {
       this.startWalk(pn, this.activeCrate.bx, this.activeCrate.by, -1, false);
       p.donothing = 0;
       return;
@@ -1504,7 +1857,7 @@ export class GameEngine {
     this.ctx.fillStyle = this.theme === "light" ? "#f1f5f9" : "#0a0e17";
     this.ctx.fillRect(0, 0, this.logicalW, this.logicalH);
 
-    if (this.state !== "PLAYING" || !this.assets.loaded) {
+    if ((this.state !== "PLAYING" && this.state !== "TITLE_DEMO" && this.state !== "GAMEOVER") || !this.assets.loaded) {
       this.ctx.restore();
       return;
     }
@@ -1719,6 +2072,14 @@ export class GameEngine {
         this.ctx.font = "12px sans-serif";
         this.ctx.textAlign = "center";
         this.ctx.fillText("⭐", Math.floor(p.x), Math.floor(p.y) - 34);
+      } else if (this.isOnlineMatch && this.multiplayerManager?.roomData?.players) {
+        const pData = Object.values(this.multiplayerManager.roomData.players).find(pl => pl.team === p.col);
+        if (pData) {
+          this.ctx.font = "bold 9px sans-serif";
+          this.ctx.fillStyle = p.col === this.userCol ? "#a3e635" : "#f87171";
+          this.ctx.textAlign = "center";
+          this.ctx.fillText(pData.name, Math.floor(p.x), Math.floor(p.y) - 34);
+        }
       }
 
       if (p.pickup) {
@@ -1912,6 +2273,21 @@ export class GameEngine {
 
   checkGameOverCondition() {
     if (this.state === "GAMEOVER") return;
+
+    if (this.state === "TITLE_DEMO") {
+      let aliveTeams = [];
+      for (let c = 0; c < (this.teamCount || 4); c++) {
+        let units = 0;
+        for (let i = 0; i < PMAX; i++) {
+          if (this.people[i].stat > PS_DEAD && this.people[i].col === c) units++;
+        }
+        if (units > 0) aliveTeams.push(c);
+      }
+      if (aliveTeams.length <= 1) {
+        this.startDemoSimulation();
+      }
+      return;
+    }
 
     let tCounts = [0, 0, 0, 0, 0, 0];
     let totalPainted = 0;
@@ -2148,6 +2524,9 @@ export class GameEngine {
         this.teamCount = parseInt(btn.getAttribute("data-teams")) || 4;
         this.updateFactionCardsVisibility();
         this.sounds.play("select");
+        if (this.state === "TITLE_DEMO") {
+          this.startDemoSimulation();
+        }
       });
     });
 
@@ -2216,28 +2595,21 @@ export class GameEngine {
     const btnQuit = document.getElementById("btn-quit");
     if (btnQuit) {
       btnQuit.addEventListener("click", () => {
-        this.state = "TITLE";
-        const selectScreen = document.getElementById("select-screen");
-        const gameUiOverlay = document.getElementById("game-ui-overlay");
-        const modalScreen = document.getElementById("modal-screen");
-        const settingsScreen = document.getElementById("settings-screen");
-        const customizerScreen = document.getElementById("customizer-screen");
-
-        if (selectScreen) selectScreen.classList.remove("hidden");
-        if (gameUiOverlay) gameUiOverlay.classList.add("hidden");
-        if (modalScreen) modalScreen.classList.add("hidden");
-        if (settingsScreen) settingsScreen.classList.add("hidden");
-        if (customizerScreen) customizerScreen.classList.add("hidden");
+        if (this.isOnlineMatch) {
+          const confirmLeave = confirm("🚪 Çevrimiçi maçtan ayrılmak istiyor musunuz? Takımınızı BOT devralacak.");
+          if (confirmLeave) {
+            this.leaveOnlineMatch();
+          }
+        } else {
+          this.startDemoSimulation();
+        }
       });
     }
 
     const btnRestart = document.getElementById("btn-restart");
     if (btnRestart) {
       btnRestart.addEventListener("click", () => {
-        const modalScreen = document.getElementById("modal-screen");
-        const selectScreen = document.getElementById("select-screen");
-        if (modalScreen) modalScreen.classList.add("hidden");
-        if (selectScreen) selectScreen.classList.remove("hidden");
+        this.startDemoSimulation();
       });
     }
 
@@ -2440,10 +2812,11 @@ export class GameEngine {
       for (let i = 0; i < PMAX; i++) this.people[i].pickup = 0;
       let foundSelected = false;
 
-      let x1 = this.rect.x1 - 14;
-      let x2 = this.rect.x2 + 14;
-      let y1 = this.rect.y1 - 14;
-      let y2 = this.rect.y2 + 34;
+      let padding = (typeof window !== "undefined" && window.innerWidth < 768) ? 40 : 14;
+      let x1 = this.rect.x1 - padding;
+      let x2 = this.rect.x2 + padding;
+      let y1 = this.rect.y1 - padding;
+      let y2 = this.rect.y2 + padding;
 
       for (let i = 0; i < PMAX; i++) {
         if (this.people[i].stat > PS_DEAD && this.people[i].col === this.userCol) {

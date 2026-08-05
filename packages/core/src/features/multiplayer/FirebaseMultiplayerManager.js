@@ -1,20 +1,27 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getAuth, signInAnonymously } from "firebase/auth";
 import { 
-  getDatabase, ref, set, push, onValue, off, remove, update, serverTimestamp, onDisconnect 
+  getDatabase, ref, set, push, onValue, onChildAdded, off, remove, update, serverTimestamp, onDisconnect 
 } from "firebase/database";
 
+const getEnv = (key, fallback) => {
+  if (typeof import.meta !== "undefined" && import.meta.env && import.meta.env[key]) {
+    return import.meta.env[key];
+  }
+  return fallback;
+};
+
 /**
- * DEFAULT FALLBACK FIREBASE CONFIG (Can be overridden by user)
+ * DEFAULT FALLBACK FIREBASE CONFIG (Can be overridden by .env or custom object)
  */
 const DEFAULT_FIREBASE_CONFIG = {
-  apiKey: "AIzaSyDemoKeyOkulDovusleriRealtimeDB",
-  authDomain: "okul-dovusleri-rts.firebaseapp.com",
-  databaseURL: "https://okul-dovusleri-rts-default-rtdb.firebaseio.com",
-  projectId: "okul-dovusleri-rts",
-  storageBucket: "okul-dovusleri-rts.appspot.com",
-  messagingSenderId: "1234567890",
-  appId: "1:1234567890:web:demo123456"
+  apiKey: getEnv("VITE_FIREBASE_API_KEY", "AIzaSyDemoKeyOkulDovusleriRealtimeDB"),
+  authDomain: getEnv("VITE_FIREBASE_AUTH_DOMAIN", "okul-dovusleri.firebaseapp.com"),
+  databaseURL: getEnv("VITE_FIREBASE_DATABASE_URL", "https://okul-dovusleri-default-rtdb.firebaseio.com"),
+  projectId: getEnv("VITE_FIREBASE_PROJECT_ID", "okul-dovusleri"),
+  storageBucket: getEnv("VITE_FIREBASE_STORAGE_BUCKET", "okul-dovusleri.appspot.com"),
+  messagingSenderId: getEnv("VITE_FIREBASE_MESSAGING_SENDER_ID", "1234567890"),
+  appId: getEnv("VITE_FIREBASE_APP_ID", "1:1234567890:web:demo123456")
 };
 
 export class FirebaseMultiplayerManager {
@@ -35,6 +42,7 @@ export class FirebaseMultiplayerManager {
     this.onRoomUpdateCallback = null;
     this.onCommandCallback = null;
     this.onGameStartCallback = null;
+    this.onStateSyncCallback = null;
 
     this.playerName = `Oyuncu #${Math.floor(1000 + Math.random() * 9000)}`;
   }
@@ -73,12 +81,31 @@ export class FirebaseMultiplayerManager {
     const unsubscribe = onValue(roomsRef, (snapshot) => {
       const data = snapshot.val() || {};
       const roomList = [];
+      const now = Date.now();
+      const MAX_LOBBY_AGE_MS = 60 * 60 * 1000; // 1 Hour
+      const MAX_EMPTY_AGE_MS = 3 * 60 * 1000; // 3 Minutes
+
       for (let key in data) {
-        if (data[key].status === "LOBBY") {
-          roomList.push({
-            id: key,
-            ...data[key]
-          });
+        const room = data[key];
+        const createdTime = room.created || 0;
+        const isEmpty = !room.players || Object.keys(room.players).length === 0;
+
+        if (isEmpty && createdTime > 0 && (now - createdTime > MAX_EMPTY_AGE_MS)) {
+          // Auto clean empty room after 3 minutes
+          remove(ref(this.db, `rooms/${key}`));
+          continue;
+        }
+
+        if (room.status === "LOBBY") {
+          if (createdTime > 0 && (now - createdTime > MAX_LOBBY_AGE_MS)) {
+            // Auto clean expired room
+            remove(ref(this.db, `rooms/${key}`));
+          } else {
+            roomList.push({
+              id: key,
+              ...room
+            });
+          }
         }
       }
       callback(roomList);
@@ -105,7 +132,7 @@ export class FirebaseMultiplayerManager {
       hostUid: this.user.uid,
       maxPlayers: maxPlayers,
       status: "LOBBY",
-      created: serverTimestamp(),
+      created: Date.now(),
       players: {
         [this.user.uid]: {
           uid: this.user.uid,
@@ -141,49 +168,62 @@ export class FirebaseMultiplayerManager {
       return { success: true, roomId };
     }
 
-    const playerRef = ref(this.db, `rooms/${roomId}/players/${this.user.uid}`);
-    
-    // Pick an available team index (0..3)
-    const roomRef = ref(this.db, `rooms/${roomId}`);
-    onValue(roomRef, async (snapshot) => {
-      const data = snapshot.val();
-      if (!data) return;
-      
-      const takenTeams = Object.values(data.players || {}).map(p => p.team);
-      let freeTeam = 0;
-      for (let t = 0; t < 4; t++) {
-        if (!takenTeams.includes(t)) {
-          freeTeam = t;
-          break;
+    return new Promise((resolve) => {
+      const roomRef = ref(this.db, `rooms/${roomId}`);
+      onValue(roomRef, async (snapshot) => {
+        const data = snapshot.val();
+        if (!data || data.status === "FINISHED") {
+          resolve({ success: false, error: "Oda bulunamadı." });
+          return;
         }
-      }
-      this.myTeam = freeTeam;
 
-      await set(playerRef, {
-        uid: this.user.uid,
-        name: this.playerName,
-        team: freeTeam,
-        isHost: false,
-        ready: false,
-        joinedAt: Date.now()
-      });
+        const playerRef = ref(this.db, `rooms/${roomId}/players/${this.user.uid}`);
+        const takenTeams = Object.values(data.players || {}).map(p => p.team);
+        let freeTeam = 0;
+        for (let t = 0; t < 4; t++) {
+          if (!takenTeams.includes(t)) {
+            freeTeam = t;
+            break;
+          }
+        }
+        this.myTeam = freeTeam;
 
-      onDisconnect(playerRef).remove();
-    }, { onlyOnce: true });
+        await set(playerRef, {
+          uid: this.user.uid,
+          name: this.playerName,
+          team: freeTeam,
+          isHost: false,
+          ready: false,
+          joinedAt: Date.now()
+        });
 
-    this.currentRoomId = roomId;
-    this.isHost = false;
+        onDisconnect(playerRef).remove();
+        this.currentRoomId = roomId;
+        this.isHost = false;
 
-    this.subscribeToRoom(roomId);
-    return { success: true, roomId };
+        this.subscribeToRoom(roomId);
+        resolve({ success: true, roomId });
+      }, { onlyOnce: true });
+    });
   }
 
   async setTeam(teamIndex) {
+    if (this.roomData && this.roomData.players) {
+      const takenByOther = Object.values(this.roomData.players).some(p => p.uid !== this.user?.uid && p.team === teamIndex);
+      if (takenByOther) return false;
+    }
     this.myTeam = teamIndex;
     if (this.db && this.currentRoomId && this.user) {
       const playerTeamRef = ref(this.db, `rooms/${this.currentRoomId}/players/${this.user.uid}/team`);
       await set(playerTeamRef, teamIndex);
     }
+    return true;
+  }
+
+  async kickPlayer(targetUid) {
+    if (!this.isHost || !targetUid || !this.currentRoomId || !this.db) return;
+    const playerRef = ref(this.db, `rooms/${this.currentRoomId}/players/${targetUid}`);
+    await remove(playerRef);
   }
 
   async toggleReady() {
@@ -197,8 +237,11 @@ export class FirebaseMultiplayerManager {
   async startGame() {
     if (!this.isHost) return;
     if (this.db && this.currentRoomId) {
-      const roomStatusRef = ref(this.db, `rooms/${this.currentRoomId}/status`);
-      await set(roomStatusRef, "PLAYING");
+      const roomRef = ref(this.db, `rooms/${this.currentRoomId}`);
+      await update(roomRef, {
+        status: "PLAYING",
+        startedAt: Date.now()
+      });
     }
   }
 
@@ -215,11 +258,13 @@ export class FirebaseMultiplayerManager {
     this.currentRoomId = null;
     this.isHost = false;
     this.roomData = null;
+    this.gameStarted = false;
     this.unsubscribeRoom();
   }
 
   subscribeToRoom(roomId) {
     if (!this.db) return;
+    this.gameStarted = false;
     const roomRef = ref(this.db, `rooms/${roomId}`);
     this.roomListener = onValue(roomRef, (snapshot) => {
       const data = snapshot.val();
@@ -227,24 +272,55 @@ export class FirebaseMultiplayerManager {
 
       if (!data) return;
 
+      const now = Date.now();
+      const MAX_LOBBY_AGE_MS = 60 * 60 * 1000; // 1 Hour
+      const MAX_MATCH_AGE_MS = 15 * 60 * 1000; // 15 Minutes
+
+      // Check 1 Hour Lobby Expiration
+      if (data.status === "LOBBY" && data.created && (now - data.created > MAX_LOBBY_AGE_MS)) {
+        if (this.onExpiredCallback) {
+          this.onExpiredCallback("LOBBY");
+        }
+        this.leaveRoom();
+        return;
+      }
+
+      // Check 15 Minutes Game Expiration
+      if (data.status === "PLAYING" && data.startedAt && (now - data.startedAt > MAX_MATCH_AGE_MS)) {
+        if (this.onExpiredCallback) {
+          this.onExpiredCallback("PLAYING");
+        }
+        return;
+      }
+
+      if (!this.isHost && this.user && data.players && !data.players[this.user.uid] && data.status === "LOBBY") {
+        if (this.onKickedCallback) {
+          this.onKickedCallback();
+        }
+        return;
+      }
+
       if (this.onRoomUpdateCallback) {
         this.onRoomUpdateCallback(data);
       }
 
-      if (data.status === "PLAYING" && this.onGameStartCallback) {
-        this.onGameStartCallback(data);
+      if (data.status === "PLAYING" && !this.gameStarted) {
+        this.gameStarted = true;
+        if (this.onGameStartCallback) {
+          this.onGameStartCallback(data);
+        }
       }
     });
 
     const commandsRef = ref(this.db, `rooms/${roomId}/commands`);
-    this.commandListener = onValue(commandsRef, (snapshot) => {
-      const commands = snapshot.val();
-      if (!commands || !this.onCommandCallback) return;
+    this.commandListener = onChildAdded(commandsRef, (snapshot) => {
+      const cmd = snapshot.val();
+      if (!cmd || !this.onCommandCallback) return;
 
-      for (let cmdId in commands) {
-        const cmd = commands[cmdId];
-        // Execute foreign commands or sync commands
-        if (cmd.senderUid !== this.user.uid) {
+      if (cmd.senderUid !== this.user.uid) {
+        if (cmd.type === "SYNC_STATE" && this.onStateSyncCallback) {
+          this.onStateSyncCallback(cmd.payload);
+        } else {
           this.onCommandCallback(cmd);
         }
       }
@@ -258,6 +334,7 @@ export class FirebaseMultiplayerManager {
       off(roomRef);
       off(commandsRef);
     }
+    this.gameStarted = false;
   }
 
   async sendCommand(type, payload) {
@@ -283,5 +360,9 @@ export class FirebaseMultiplayerManager {
 
   sendEmojiOrder(emoji) {
     this.sendCommand("EMOJI", { emoji });
+  }
+
+  sendStateSync(syncData) {
+    this.sendCommand("SYNC_STATE", syncData);
   }
 }
