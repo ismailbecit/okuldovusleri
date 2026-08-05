@@ -30,7 +30,7 @@ export class GameEngine {
 
     this.spawnRateSec = 5;
     this.maxPopPerTeam = 13;
-    this.gameSpeedMult = 1.5;
+    this.gameSpeedMult = 1.0;
     this.theme = "dark";
 
     this.captainConfig = {
@@ -663,7 +663,7 @@ export class GameEngine {
   startSit(pn) {
     const p = this.people[pn];
 
-    if (p.isUserOrdered) {
+    if (p.isUserOrdered || p.col === this.userCol) {
       p.isUserOrdered = false;
     } else {
       let targets = [];
@@ -1179,7 +1179,7 @@ export class GameEngine {
     let pn = this.pnCom;
     const p = this.people[pn];
 
-    if (p.stat <= PS_DEAD || p.isUserOrdered) return;
+    if (p.stat <= PS_DEAD || p.isUserOrdered || p.col === this.userCol) return;
     if (p.stat !== PS_SIT && p.stat !== PS_STAND) return;
 
     if (p.donothing < 60) return;
