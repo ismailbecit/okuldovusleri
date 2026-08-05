@@ -38,6 +38,9 @@ export default defineConfig({
       }
     }
   ],
+  optimizeDeps: {
+    include: ["firebase/app", "firebase/auth", "firebase/database"]
+  },
   resolve: {
     alias: {
       "@okuldovusleri/core": path.resolve(import.meta.dirname, "../../packages/core/src/index.js"),

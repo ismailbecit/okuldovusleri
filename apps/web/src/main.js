@@ -1,10 +1,21 @@
 import "@okuldovusleri/ui/style.css";
-import { GameEngine } from "@okuldovusleri/core";
+import { GameEngine, FirebaseMultiplayerManager } from "@okuldovusleri/core";
+import { MultiplayerModal } from "@okuldovusleri/ui";
 
 /**
- * Web Application Entry Point
+ * Web Application Entry Point with Online Firebase Multiplayer Integration
  */
-window.addEventListener("load", () => {
+window.addEventListener("load", async () => {
   const game = new GameEngine();
-  game.init();
+  await game.init();
+
+  const mpManager = new FirebaseMultiplayerManager();
+  const mpModal = new MultiplayerModal(mpManager, game);
+
+  const btnOpenMp = document.getElementById("btn-open-multiplayer");
+  if (btnOpenMp) {
+    btnOpenMp.addEventListener("click", () => {
+      mpModal.open();
+    });
+  }
 });

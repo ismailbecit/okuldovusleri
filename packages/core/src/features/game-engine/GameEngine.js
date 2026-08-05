@@ -40,6 +40,9 @@ export class GameEngine {
       name: "Kaptan Ali"
     };
 
+    this.isOnlineMatch = false;
+    this.multiplayerManager = null;
+
     this.boxSelectMode = false;
     this.isDraggingCamera = false;
     this.dragStartCamX = 0;
@@ -406,6 +409,73 @@ export class GameEngine {
     }
     if (triggered) {
       this.sounds.play("message");
+      if (this.isOnlineMatch && this.multiplayerManager) {
+        this.multiplayerManager.sendEmojiOrder(emoji);
+      }
+    }
+  }
+
+  setMultiplayerManager(manager) {
+    this.multiplayerManager = manager;
+    this.isOnlineMatch = !!manager;
+    if (manager) {
+      manager.onCommandCallback = (cmd) => this.handleNetworkCommand(cmd);
+    }
+  }
+
+  handleNetworkCommand(cmd) {
+    if (!cmd || !cmd.type) return;
+    const { type, payload, team } = cmd;
+
+    if (type === "WALK") {
+      const { pn, bx, by, targetPn } = payload;
+      if (pn >= 0 && pn < PMAX && this.people[pn]) {
+        this.startWalk(pn, bx, by, targetPn, true);
+      }
+    } else if (type === "ABILITY") {
+      const { abilityType } = payload;
+      this.triggerAbilityForTeam(team, abilityType);
+    } else if (type === "EMOJI") {
+      const { emoji } = payload;
+      this.triggerEmojiForTeam(team, emoji);
+    }
+  }
+
+  triggerAbilityForTeam(team, type) {
+    if (type === "frenzy") {
+      this.setStatusMsg(`🔥 ${TEAM_NAMES[team]} Takımı ÇILGINLIK Kullanıyor!`);
+      this.triggerEmojiForTeam(team, "🔥");
+    } else if (type === "shield") {
+      this.setStatusMsg(`🛡️ ${TEAM_NAMES[team]} Takımı KALKAN Kullanıyor!`);
+      this.triggerEmojiForTeam(team, "🛡️");
+    } else if (type === "rally") {
+      let bx = this.player[team].basex;
+      let by = this.player[team].basey;
+      for (let i = 0; i < PMAX; i++) {
+        if (this.people[i].stat > PS_DEAD && this.people[i].col === team) {
+          this.startWalk(i, bx, by, -1, true);
+        }
+      }
+      this.triggerEmojiForTeam(team, "⚡");
+      this.setStatusMsg(`⚡ ${TEAM_NAMES[team]} Takımı Hücuma Geçti!`);
+    } else if (type === "heal") {
+      for (let i = 0; i < PMAX; i++) {
+        if (this.people[i].stat > PS_DEAD && this.people[i].col === team) {
+          this.people[i].hp = this.people[i].mhp;
+          this.people[i].levelupFrame = 1;
+        }
+      }
+      this.triggerEmojiForTeam(team, "🏥");
+      this.setStatusMsg(`🏥 ${TEAM_NAMES[team]} Takımı Can Yeniledi!`);
+    }
+  }
+
+  triggerEmojiForTeam(team, emoji) {
+    for (let i = 0; i < PMAX; i++) {
+      if (this.people[i].stat > PS_DEAD && this.people[i].col === team) {
+        this.people[i].activeEmoji = emoji;
+        this.people[i].emojiTimer = 45;
+      }
     }
   }
 
@@ -781,6 +851,10 @@ export class GameEngine {
     p.target_pn = t;
     p.donothing = 0;
     p.isUserOrdered = isUserOrdered;
+
+    if (isUserOrdered && this.isOnlineMatch && this.multiplayerManager && p.col === this.userCol) {
+      this.multiplayerManager.sendMoveOrder(pn, bx, by, t);
+    }
 
     if (t < 0) {
       bx = Math.max(0, Math.min(BSIZE - 1, bx));
@@ -1739,12 +1813,20 @@ export class GameEngine {
     this.ctx.restore();
   }
 
+  getMinimapRect() {
+    let isMobile = this.logicalW < 768;
+    let mmW = isMobile ? 105 : 140;
+    let mmH = isMobile ? 70 : 90;
+    let margin = isMobile ? 8 : 12;
+    let mmX = this.logicalW - mmW - margin;
+    let mmY = this.logicalH - mmH - margin;
+    return { mmX, mmY, mmW, mmH, isMobile };
+  }
+
   renderMinimap() {
     if (!this.ctx) return;
-    let mmW = 140;
-    let mmH = 90;
-    let mmX = this.logicalW - mmW - 12;
-    let mmY = this.logicalH - mmH - 12;
+    const { mmX, mmY, mmW, mmH, isMobile } = this.getMinimapRect();
+    const scaleFactor = isMobile ? 0.75 : 1.0;
 
     this.ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
     this.ctx.strokeStyle = this.isMinimapDragging ? "#fbbf24" : "rgba(255, 255, 255, 0.25)";
@@ -1753,19 +1835,19 @@ export class GameEngine {
     this.ctx.strokeRect(mmX, mmY, mmW, mmH);
 
     this.ctx.fillStyle = "#9ca3af";
-    this.ctx.font = "bold 9px sans-serif";
-    this.ctx.fillText("HARİTA (SÜRÜKLE)", mmX + 6, mmY + 12);
+    this.ctx.font = `bold ${isMobile ? 8 : 9}px sans-serif`;
+    this.ctx.fillText(isMobile ? "HARİTA" : "HARİTA (SÜRÜKLE)", mmX + 6, mmY + (isMobile ? 10 : 12));
 
     for (let i = 0; i < BSIZE; i++) {
       for (let j = 0; j < BSIZE; j++) {
         let p = this.bmap[i][j].pat;
         if (p !== 0) {
-          let mx = mmX + mmW / 2 + (j * 3.5 - i * 3.5);
-          let my = mmY + 22 + (i * 1.75 + j * 1.75);
+          let mx = mmX + mmW / 2 + (j * 3.5 - i * 3.5) * scaleFactor;
+          let my = mmY + (isMobile ? 16 : 22) + (i * 1.75 + j * 1.75) * scaleFactor;
           let col = this.mapPat[p].col;
 
           this.ctx.fillStyle = col >= 0 ? TEAM_COLORS[col] : "#475569";
-          this.ctx.fillRect(mx, my, 4, 3);
+          this.ctx.fillRect(mx, my, isMobile ? 3 : 4, isMobile ? 2 : 3);
         }
       }
     }
@@ -1941,15 +2023,13 @@ export class GameEngine {
   }
 
   updateCameraFromMinimap(mouseX, mouseY) {
-    let mmW = 140, mmH = 90;
-    let mmX = this.logicalW - mmW - 12;
-    let mmY = this.logicalH - mmH - 12;
+    const { mmX, mmY, mmW, mmH, isMobile } = this.getMinimapRect();
 
     let relX = mouseX - (mmX + mmW / 2);
-    let relY = mouseY - (mmY + 22);
+    let relY = mouseY - (mmY + (isMobile ? 16 : 22));
 
-    this.stageX = this.logicalW / 2 - relX * 12;
-    this.stageY = this.logicalH / 2 - relY * 12;
+    this.stageX = this.logicalW / 2 - relX * (isMobile ? 16 : 12);
+    this.stageY = this.logicalH / 2 - relY * (isMobile ? 16 : 12);
     this.clampCameraBounds();
   }
 
@@ -2077,6 +2157,16 @@ export class GameEngine {
         this.boxSelectMode = !this.boxSelectMode;
         btnMulti.classList.toggle("active", this.boxSelectMode);
         this.sounds.play("select");
+        if (this.boxSelectMode) {
+          this.setStatusMsg("📦 Çoklu Seçim Modu Açık! Sürükleyerek birlikleri seçin.");
+        }
+      });
+    }
+
+    const btnSelectAll = document.getElementById("btn-select-all");
+    if (btnSelectAll) {
+      btnSelectAll.addEventListener("click", () => {
+        this.selectAllUserUnits();
       });
     }
 
@@ -2214,14 +2304,33 @@ export class GameEngine {
     };
   }
 
+  selectAllUserUnits() {
+    let count = 0;
+    for (let i = 0; i < PMAX; i++) {
+      if (this.people[i].stat > PS_DEAD && this.people[i].col === this.userCol) {
+        this.people[i].pickup = 1;
+        count++;
+      }
+    }
+    if (count > 0) {
+      this.operationStatus = 2;
+      if (typeof document !== "undefined") {
+        const btnCancel = document.getElementById("btn-cancel");
+        if (btnCancel) btnCancel.classList.remove("hidden");
+      }
+      this.sounds.play("select");
+      this.setStatusMsg(`✨ ${count} Birlik Seçildi! Haritaya dokunarak emredin.`);
+    } else {
+      this.setStatusMsg("⚠️ Sahada seçilecek birliğin yok!");
+    }
+  }
+
   onPointerDown(clientX, clientY, isMouse) {
     if (this.state !== "PLAYING") return;
     this.sounds.unlockAudioHardware();
     const pos = this.getCanvasPos(clientX, clientY);
 
-    let mmW = 140, mmH = 90;
-    let mmX = this.logicalW - mmW - 12;
-    let mmY = this.logicalH - mmH - 12;
+    const { mmX, mmY, mmW, mmH } = this.getMinimapRect();
 
     if (pos.x >= mmX && pos.x <= mmX + mmW && pos.y >= mmY && pos.y <= mmY + mmH) {
       this.isMinimapDragging = true;

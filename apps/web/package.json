@@ -10,7 +10,8 @@
   },
   "dependencies": {
     "@okuldovusleri/core": "*",
-    "@okuldovusleri/ui": "*"
+    "@okuldovusleri/ui": "*",
+    "firebase": "^11.3.0"
   },
   "author": "",
   "license": "ISC"

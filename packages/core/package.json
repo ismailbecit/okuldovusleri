@@ -11,5 +11,8 @@
     "okuldovusleri"
   ],
   "author": "",
-  "license": "ISC"
+  "license": "ISC",
+  "dependencies": {
+    "firebase": "^11.3.0"
+  }
 }
