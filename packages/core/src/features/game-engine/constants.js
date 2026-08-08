@@ -17,11 +17,11 @@ export const ADD_Y  = [0, 1, 0, -1];
 export const MOVE_X = [1, -1, -1, 1];
 export const MOVE_Y = [1, 1, -1, -1];
 
-export const SPEC_APPEAR_BASE = [1500, 500, 1500, 1500, 1200, 1200];
-export const SPEC_HP          = [20, 10, 25, 15, 18, 22];
-export const SPEC_PUNCH       = [4, 2, 3, 5, 4, 3];
+export const SPEC_APPEAR_BASE = [1500, 500, 1500, 1500];
+export const SPEC_HP          = [20, 10, 25, 15];
+export const SPEC_PUNCH       = [4, 2, 3, 5];
 
-export const TEAM_NAMES  = ["Siyah", "Yeşil", "Sarı", "Mor", "Kırmızı", "Turuncu"];
-export const TEAM_COLORS = ["#334155", "#10b981", "#f59e0b", "#8b5cf6", "#ef4444", "#f97316"];
-export const TEAM_EMOJIS = ["🥋", "🏃", "🛡️", "🥊", "🔥", "⚡"];
+export const TEAM_NAMES  = ["Siyah", "Yeşil", "Sarı", "Mor"];
+export const TEAM_COLORS = ["#334155", "#10b981", "#f59e0b", "#8b5cf6"];
+export const TEAM_EMOJIS = ["🥋", "🏃", "🛡️", "🥊"];
 export const ROLE_EMOJIS = ["🏃", "🛡️", "💊"];

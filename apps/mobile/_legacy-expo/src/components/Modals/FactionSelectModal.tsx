@@ -25,7 +25,7 @@ export const FactionSelectModal: React.FC<FactionSelectModalProps> = ({
           <Text style={styles.brandText}>OKUL DÖVÜŞLERİ</Text>
         </View>
         <Text style={styles.desc}>
-          Tarafını seç, müdürün odasını ele geçir ve okul bahçesini yönet!
+          Tarafını seç, bölgeleri ele geçir ve okul bahçesini yönet!
         </Text>
 
         <View style={styles.grid}>

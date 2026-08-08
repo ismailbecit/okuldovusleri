@@ -221,17 +221,10 @@ export const GameCanvasContainer = forwardRef<GameCanvasContainerRef, GameCanvas
               this.hitEffects = [];
               this.activeCrate = null;
               this.crateDropTimer = 450;
-              this.neutralGangs = [
-                { id: 0, type: "wizard", name: "🧙‍♂️ Büyücü Çetesi", emoji: "🧙‍♂️", bx: 7, by: 2, col: -1, hp: 35, mhp: 35 },
-                { id: 1, type: "warrior", name: "⚔️ Savaşçı Çetesi", emoji: "⚔️", bx: 2, by: 7, col: -1, hp: 45, mhp: 45 },
-                { id: 2, type: "ninja", name: "🥷 Suikastçı Çetesi", emoji: "🥷", bx: 13, by: 7, col: -1, hp: 30, mhp: 30 },
-                { id: 3, type: "paladin", name: "🛡️ Muhafız Çetesi", emoji: "🛡️", bx: 7, by: 13, col: -1, hp: 50, mhp: 50 }
-              ];
               this.bellTimer = 1620;
               this.recessActiveTimer = 0;
 
               this.teamKills = [0, 0, 0, 0];
-              this.principalOwner = -1;
 
               this.abilityCooldowns = { frenzy: 0, shield: 0, rally: 0, heal: 0 };
               this.activeBuffs = { frenzyTimer: 0, shieldTimer: 0 };
@@ -298,7 +291,6 @@ export const GameCanvasContainer = forwardRef<GameCanvasContainerRef, GameCanvas
               this.userCol = userCol;
               this.state = "PLAYING";
               this.teamKills = [0, 0, 0, 0];
-              this.principalOwner = -1;
               this.damageTexts = [];
               this.activeCrate = null;
               this.crateDropTimer = 450;
@@ -670,18 +662,7 @@ export const GameCanvasContainer = forwardRef<GameCanvasContainerRef, GameCanvas
                   let curBx = Math.floor(p.bx);
                   let curBy = Math.floor(p.by);
 
-                  if (this.neutralGangs) {
-                    this.neutralGangs.forEach(gang => {
-                      if (gang.col !== p.col && Math.abs(curBx - gang.bx) <= 1 && Math.abs(curBy - gang.by) <= 1) {
-                        gang.col = p.col;
-                        let isoX = (gang.bx - gang.by) * 48;
-                        let isoY = (gang.by + gang.bx) * 24;
-                        this.addDamageText(isoX, isoY - 20, gang.emoji + " KATILDI!", TEAM_COLORS[p.col]);
-                        this.sendToRN({ type: "STATUS_UPDATE", statusMsg: gang.emoji + " " + gang.name + " " + TEAM_NAMES[p.col] + " TAKIMINA KATILDI!" });
-                        this.sounds.play("message");
-                      }
-                    });
-                  }
+
 
                   if (curBx >= 0 && curBx < BSIZE && curBy >= 0 && curBy < BSIZE) {
                     let tile = this.bmap[curBy][curBx];
@@ -692,13 +673,7 @@ export const GameCanvasContainer = forwardRef<GameCanvasContainerRef, GameCanvas
                         this.sendToRN({ type: "STATUS_UPDATE", territoryCounts: this.calcTerritories() });
                         this.checkGameOverCondition();
 
-                        // Check Principal Room (7,7 - 8,8)
-                        if ((curBx === 7 || curBx === 8) && (curBy === 7 || curBy === 8)) {
-                          if (this.principalOwner !== p.col) {
-                            this.principalOwner = p.col;
-                            this.sendToRN({ type: "STATUS_UPDATE", statusMsg: "👑 " + TEAM_NAMES[p.col] + " MÜDÜRÜN ODASINI ELE GEÇİRDİ!" });
-                          }
-                        }
+
                       }
                     }
                   }
@@ -905,8 +880,7 @@ export const GameCanvasContainer = forwardRef<GameCanvasContainerRef, GameCanvas
                   let py = (i + j) * 24;
                   let tile = this.bmap[i][j];
 
-                  let isPrincipal = (i === 7 || i === 8) && (j === 7 || j === 8);
-                  this.ctx.fillStyle = tile.col >= 0 ? TEAM_COLORS[tile.col] : (isPrincipal ? "#fbbf24" : "#1e293b");
+                  this.ctx.fillStyle = tile.col >= 0 ? TEAM_COLORS[tile.col] : "#1e293b";
 
                   this.ctx.beginPath();
                   this.ctx.moveTo(px, py);
@@ -919,13 +893,6 @@ export const GameCanvasContainer = forwardRef<GameCanvasContainerRef, GameCanvas
                   this.ctx.strokeStyle = "rgba(255,255,255,0.12)";
                   this.ctx.lineWidth = 1;
                   this.ctx.stroke();
-
-                  if (isPrincipal && i === 7 && j === 7) {
-                    this.ctx.font = "bold 12px sans-serif";
-                    this.ctx.fillStyle = "#0f172a";
-                    this.ctx.textAlign = "center";
-                    this.ctx.fillText("👑 MÜDÜR", px + 24, py + 28);
-                  }
                 }
               }
 
@@ -938,33 +905,7 @@ export const GameCanvasContainer = forwardRef<GameCanvasContainerRef, GameCanvas
                 this.ctx.fillText("📦", cPx, cPy + 20);
               }
 
-              // 2.5 Neutral Gang Camps
-              if (this.neutralGangs) {
-                this.neutralGangs.forEach(gang => {
-                  let gPx = (gang.bx - gang.by) * 48;
-                  let gPy = (gang.by + gang.bx) * 24;
-                  let gangColor = gang.col >= 0 ? TEAM_COLORS[gang.col] : "#94a3b8";
 
-                  this.ctx.save();
-                  this.ctx.fillStyle = gang.col >= 0 ? "rgba(16, 185, 129, 0.25)" : "rgba(148, 163, 184, 0.2)";
-                  this.ctx.beginPath();
-                  this.ctx.ellipse(gPx, gPy + 10, 24, 12, 0, 0, Math.PI * 2);
-                  this.ctx.fill();
-                  this.ctx.strokeStyle = gangColor;
-                  this.ctx.lineWidth = 1.5;
-                  this.ctx.stroke();
-
-                  this.ctx.font = "22px sans-serif";
-                  this.ctx.textAlign = "center";
-                  this.ctx.fillText(gang.emoji, gPx, gPy);
-
-                  this.ctx.font = "bold 9px sans-serif";
-                  this.ctx.fillStyle = gangColor;
-                  let label = gang.col >= 0 ? (TEAM_NAMES[gang.col] + " " + gang.name) : ("TARAFSIZ " + gang.name);
-                  this.ctx.fillText(label, gPx, gPy - 20);
-                  this.ctx.restore();
-                });
-              }
 
               // 3. Target Command Indicator
               if (this.targetMarker.visible && this.targetMarker.timer > 0) {

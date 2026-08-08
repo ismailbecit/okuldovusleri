@@ -32,7 +32,7 @@ okuldovusleri/
 - **Feature-Based Architecture**:
   - `game-engine`: Ana oyun döngüsü ve render katmanı
   - `units`: Öğrenci rolleri (Dövüşçü, Koşucu, Tank, Revirci/Medic) & Kaptan Özelleştirici
-  - `bases`: Okçu kuleleri & Müdürün odası bölge kontrolü
+  - `bases`: Okçu kuleleri & bölge kontrolü
   - `audio`: Ses yöneticisi
   - `events`: Okul zili ve enerji kutusu düşürme etkinlikleri
   - `hud` & `modals`: Canlı harita kontrol çubuğu ve ayar pencereleri
@@ -63,7 +63,7 @@ npm run mobile:open
 ## 🎮 Oyun Özellikleri
 
 - **Mutlak Kullanıcı Komutu Önceliği**: Kullanıcının birliğe verdiği hareket emirleri oto-dövüş AI tarafından ezilmez.
-- **Müdürün Odası & Bölge Kontrolü**: Haritadaki bölgeleri boyayarak üstünlük sağlama.
+- **Bölge Kontrolü**: Haritadaki bölgeleri boyayarak üstünlük sağlama.
 - **Okul Zili Etkinliği**: Zil çaldığında 3 kat daha hızlı boyama ve hareket.
 - **Kaptan Laboratuvarı**: Kendi kaptan öğrencini giydir, aksesuarlarını ve pasif yeteneklerini seç!
 - **Özel Yetenekler**: Çılgınlık, Kalkan, Toplanın ve Okul Reviri Şifası.

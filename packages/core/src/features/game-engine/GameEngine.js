@@ -39,7 +39,7 @@ export class GameEngine {
     this.state = "TITLE";
     this.stageX = 0;
     this.stageY = 0;
-    this.cameraZoom = 1.35;
+    this.cameraZoom = 1.65;
 
     this.dpr = typeof window !== "undefined" ? (window.devicePixelRatio || 1) : 1;
     this.setupCanvasDPI();
@@ -66,26 +66,24 @@ export class GameEngine {
     this.dragStartMouseX = 0;
     this.dragStartMouseY = 0;
 
+    this.pointerDownX = 0;
+    this.pointerDownY = 0;
+    this.isPointerMoved = false;
+    this.pointerDownIsMouse = false;
+
     this.operationStatus = 0;
     this.rect = { startX: 0, startY: 0, endX: 0, endY: 0, x1: 0, y1: 0, x2: 0, y2: 0, visible: false };
-    this.cursor = { bx: 0, by: 0, x: 0, y: 0, visible: false };
+    this.cursorTimerMax = 26;
+    this.cursor = { bx: 0, by: 0, x: 0, y: 0, visible: false, timer: 0 };
     this.arrow = { x: 0, y: 0, visible: false };
 
     this.pnCom = 0;
     this.top = -1;
-    this.principalOwner = -1;
 
     this.damageTexts = [];
     this.hitEffects = [];
     this.activeCrate = null;
     this.crateDropTimer = 450;
-
-    this.neutralGangs = [
-      { id: 0, type: "wizard", name: "🧙‍♂️ Büyücü Çetesi", emoji: "🧙‍♂️", bx: 7, by: 2, col: -1, hp: 35, mhp: 35, attackCd: 0 },
-      { id: 1, type: "warrior", name: "⚔️ Savaşçı Çetesi", emoji: "⚔️", bx: 2, by: 7, col: -1, hp: 45, mhp: 45, attackCd: 0 },
-      { id: 2, type: "ninja", name: "🥷 Suikastçı Çetesi", emoji: "🥷", bx: 13, by: 7, col: -1, hp: 30, mhp: 30, attackCd: 0 },
-      { id: 3, type: "paladin", name: "🛡️ Muhafız Çetesi", emoji: "🛡️", bx: 7, by: 13, col: -1, hp: 50, mhp: 50, attackCd: 0 }
-    ];
 
     this.bellTimer = 1620;
     this.recessActiveTimer = 0;
@@ -175,7 +173,6 @@ export class GameEngine {
     this.recessActiveTimer = 0;
     this.teamKills = [0, 0, 0, 0, 0, 0];
 
-    this.principalOwner = -1;
     this.abilityCooldowns = { frenzy: 0, shield: 0, rally: 0, heal: 0 };
     this.activeBuffs = { frenzyTimer: 0, shieldTimer: 0 };
 
@@ -217,12 +214,27 @@ export class GameEngine {
     this.bmap[8][7].pat = 8;
     this.bmap[8][8].pat = 8;
 
-    let maxTerr = Math.floor(0.25 * BSIZE * BSIZE);
+    const baseCoords = [
+      { bx: 2, by: 2 },
+      { bx: 13, by: 13 },
+      { bx: 13, by: 2 },
+      { bx: 2, by: 13 }
+    ];
+
+    let maxTerr = 35;
     let createdTerr = 4;
-    while (createdTerr < maxTerr) {
+    let attempts = 0;
+    while (createdTerr < maxTerr && attempts < 400) {
+      attempts++;
       let rx = Math.floor(this.getRandom() * BSIZE);
       let ry = Math.floor(this.getRandom() * BSIZE);
-      if (this.bmap[ry][rx].pat === 0) {
+
+      let tooCloseToBase = baseCoords.some(b => {
+        let dist = Math.max(Math.abs(b.bx - rx), Math.abs(b.by - ry));
+        return dist < 2;
+      });
+
+      if (!tooCloseToBase && this.bmap[ry][rx].pat === 0) {
         this.bmap[ry][rx].pat = 7;
         createdTerr++;
       }
@@ -252,25 +264,19 @@ export class GameEngine {
       Array.from({ length: SSIZE }, (_, j) => ({ pn: -1, prio: (i + j) * SSIZE + j }))
     );
 
-    const baseCoords = [
-      { bx: 2, by: 2 },
-      { bx: 13, by: 13 },
-      { bx: 13, by: 2 },
-      { bx: 2, by: 13 },
-      { bx: 7, by: 2 },
-      { bx: 7, by: 13 }
-    ];
-
     let targetCount = this.teamCount || 4;
     let activeTeamIndices = [];
     for (let col = 0; col < targetCount; col++) {
       activeTeamIndices.push(col);
     }
 
-    this.player = Array.from({ length: 6 }, (_, col) => ({
+    this.player = Array.from({ length: 4 }, (_, col) => ({
       exist: activeTeamIndices.includes(col) ? 1 : 0,
+      ownerCol: col,
       basex: baseCoords[col].bx,
       basey: baseCoords[col].by,
+      hp: 150,
+      mhp: 150,
       people_cnt: 0,
       appear_cnt: 0
     }));
@@ -333,7 +339,7 @@ export class GameEngine {
     }
     this.state = "PLAYING";
     let isMobile = typeof window !== "undefined" && window.innerWidth < 768;
-    this.cameraZoom = isMobile ? 1.45 : 1.35;
+    this.cameraZoom = isMobile ? 1.75 : 1.65;
     
     this.operationStatus = 0;
     this.boxSelectMode = false;
@@ -356,9 +362,8 @@ export class GameEngine {
     this.crateDropTimer = 450;
     this.bellTimer = 1620;
     this.recessActiveTimer = 0;
-    this.teamKills = [0, 0, 0, 0, 0, 0];
+    this.teamKills = [0, 0, 0, 0];
 
-    this.principalOwner = -1;
     this.abilityCooldowns = { frenzy: 0, shield: 0, rally: 0, heal: 0 };
     this.activeBuffs = { frenzyTimer: 0, shieldTimer: 0 };
     this.updateAbilityButtonsUI();
@@ -410,12 +415,27 @@ export class GameEngine {
     this.bmap[8][7].pat = 8;
     this.bmap[8][8].pat = 8;
 
-    let maxTerr = Math.floor(0.25 * BSIZE * BSIZE);
+    const baseCoords = [
+      { bx: 2, by: 2 },
+      { bx: 13, by: 13 },
+      { bx: 13, by: 2 },
+      { bx: 2, by: 13 }
+    ];
+
+    let maxTerr = 35;
     let createdTerr = 4;
-    while (createdTerr < maxTerr) {
+    let attempts = 0;
+    while (createdTerr < maxTerr && attempts < 400) {
+      attempts++;
       let rx = Math.floor(this.getRandom() * BSIZE);
       let ry = Math.floor(this.getRandom() * BSIZE);
-      if (this.bmap[ry][rx].pat === 0) {
+
+      let tooCloseToBase = baseCoords.some(b => {
+        let dist = Math.max(Math.abs(b.bx - rx), Math.abs(b.by - ry));
+        return dist < 2;
+      });
+
+      if (!tooCloseToBase && this.bmap[ry][rx].pat === 0) {
         this.bmap[ry][rx].pat = 7;
         createdTerr++;
       }
@@ -445,15 +465,6 @@ export class GameEngine {
       Array.from({ length: SSIZE }, (_, j) => ({ pn: -1, prio: (i + j) * SSIZE + j }))
     );
 
-    const baseCoords = [
-      { bx: 2, by: 2 },
-      { bx: 13, by: 13 },
-      { bx: 13, by: 2 },
-      { bx: 2, by: 13 },
-      { bx: 7, by: 2 },
-      { bx: 7, by: 13 }
-    ];
-
     let targetCount = this.teamCount || 4;
     if (this.isOnlineMatch && this.multiplayerManager?.roomData?.maxPlayers) {
       targetCount = this.multiplayerManager.roomData.maxPlayers;
@@ -464,10 +475,13 @@ export class GameEngine {
       activeTeamIndices.push(t);
     }
 
-    this.player = Array.from({ length: 6 }, (_, col) => ({
+    this.player = Array.from({ length: 4 }, (_, col) => ({
       exist: activeTeamIndices.includes(col) ? 1 : 0,
+      ownerCol: col,
       basex: baseCoords[col].bx,
       basey: baseCoords[col].by,
+      hp: 150,
+      mhp: 150,
       people_cnt: 0,
       appear_cnt: 0
     }));
@@ -822,16 +836,22 @@ export class GameEngine {
     }
     if (freePn < 0) return;
 
-    let bx = this.player[col].basex;
-    let by = this.player[col].basey;
     let validSpots = [];
 
-    for (let i = 0; i < 4; i++) {
-      for (let j = 0; j < 4; j++) {
-        let sx = bx * 4 + j;
-        let sy = by * 4 + i;
-        if (this.smap[sy][sx].pn < 0) {
-          validSpots.push({ cx: sx, cy: sy });
+    // Collect spawn spots ONLY around castles owned by team col
+    for (let c = 0; c < 4; c++) {
+      let isOwnedByCol = (this.player[c] && this.player[c].exist && (this.player[c].ownerCol === col || (this.player[c].ownerCol === undefined && c === col)));
+      if (isOwnedByCol) {
+        let bx = this.player[c].basex;
+        let by = this.player[c].basey;
+        for (let i = 0; i < 4; i++) {
+          for (let j = 0; j < 4; j++) {
+            let sx = bx * 4 + j;
+            let sy = by * 4 + i;
+            if (sx >= 0 && sx < SSIZE && sy >= 0 && sy < SSIZE && this.smap[sy][sx].pn < 0) {
+              validSpots.push({ cx: sx, cy: sy });
+            }
+          }
         }
       }
     }
@@ -843,20 +863,20 @@ export class GameEngine {
 
   checkAddPeople() {
     let spawnMult = (5 / this.spawnRateSec);
-    for (let i = 0; i < this.areaMax; i++) {
-      if (this.area[i].areatype === 2) {
-        let col = this.area[i].col;
-        if (col >= 0) {
-          let bonus = (this.principalOwner === col) ? 4 : 1;
-          this.player[col].appear_cnt += bonus * spawnMult;
+
+    // Each owned castle grants spawn counter progress to its controlling team
+    for (let c = 0; c < 4; c++) {
+      if (this.player[c] && this.player[c].exist) {
+        let ownerCol = this.player[c].ownerCol !== undefined ? this.player[c].ownerCol : c;
+        if (ownerCol >= 0 && ownerCol < 4 && this.player[ownerCol] && this.player[ownerCol].exist) {
+          let castleBonus = 3.0;
+          this.player[ownerCol].appear_cnt += castleBonus * spawnMult;
         }
       }
     }
 
     for (let i = 0; i < (this.teamCount || 4); i++) {
       if (this.player[i].exist !== 0) {
-        let baseBonus = (this.principalOwner === i) ? 4 : 2;
-        this.player[i].appear_cnt += baseBonus * spawnMult;
         if (this.player[i].appear_cnt > (SPEC_APPEAR_BASE[i] || 250)) {
           this.player[i].appear_cnt -= (SPEC_APPEAR_BASE[i] || 250);
           this.addPeople(i);
@@ -879,6 +899,10 @@ export class GameEngine {
     }
     if (this.activeBuffs.frenzyTimer > 0) this.activeBuffs.frenzyTimer--;
     if (this.activeBuffs.shieldTimer > 0) this.activeBuffs.shieldTimer--;
+    if (this.cursor.visible) {
+      this.cursor.timer--;
+      if (this.cursor.timer <= 0) this.cursor.visible = false;
+    }
     this.updateAbilityButtonsUI();
 
     EventManager.updateSchoolBell(this);
@@ -965,17 +989,17 @@ export class GameEngine {
     this.uiThrottleTick = (this.uiThrottleTick || 0) + 1;
     if (this.uiThrottleTick % 6 !== 0) return;
 
-    let counts = [0, 0, 0, 0, 0, 0];
+    let counts = [0, 0, 0, 0];
     let totalArea = 0;
 
     for (let i = 0; i < this.areaMax; i++) {
       let col = this.area[i].col;
-      if (col >= 0 && col < 6) counts[col]++;
+      if (col >= 0 && col < 4) counts[col]++;
       totalArea++;
     }
     if (totalArea === 0) totalArea = 1;
 
-    const teamKeys = ["black", "green", "yellow", "purple", "red", "orange"];
+    const teamKeys = ["black", "green", "yellow", "purple"];
     teamKeys.forEach((key, idx) => {
       let seg = document.getElementById(`bar-${key}`);
       if (seg) {
@@ -986,11 +1010,11 @@ export class GameEngine {
     });
 
     // Update Top-Left Live Team Population Counters (Adam Sayısı)
-    let popCounts = [0, 0, 0, 0, 0, 0];
+    let popCounts = [0, 0, 0, 0];
     for (let i = 0; i < PMAX; i++) {
       if (this.people[i] && this.people[i].stat > PS_DEAD) {
         let col = this.people[i].col;
-        if (col >= 0 && col < 6) popCounts[col]++;
+        if (col >= 0 && col < 4) popCounts[col]++;
       }
     }
 
@@ -1075,6 +1099,27 @@ export class GameEngine {
           this.activeCrate = null;
         }
       }
+
+      if (p.stat > PS_DEAD && p.stat !== PS_FIGHT) {
+        for (let c = 0; c < 4; c++) {
+          if (c !== p.col && this.player[c] && this.player[c].exist) {
+            let cbx = this.player[c].basex * 4 + 2;
+            let cby = this.player[c].basey * 4 + 2;
+            let dist = Math.abs(p.cx - cbx) + Math.abs(p.cy - cby);
+            if (dist <= 3) {
+              if (!p.castleAttackTimer || p.castleAttackTimer <= 0) {
+                p.castleAttackTimer = 25;
+                let dmg = Math.max(2, Math.floor(p.punch * 1.2));
+                if (p.col === this.userCol && this.activeBuffs.frenzyTimer > 0) dmg += 2;
+                this.damageCastle(c, p.col, dmg);
+              } else {
+                p.castleAttackTimer--;
+              }
+              break;
+            }
+          }
+        }
+      }
     }
   }
 
@@ -1089,27 +1134,109 @@ export class GameEngine {
     p.donothing = 0;
   }
 
+  findNearbyTeammateInCombat(pn, maxDistTiles = 5) {
+    const p = this.people[pn];
+    let pbx = Math.floor(p.cx / 4);
+    let pby = Math.floor(p.cy / 4);
+
+    let bestEnemyPn = -1;
+    let minDistance = 999;
+
+    for (let j = 0; j < PMAX; j++) {
+      if (j !== pn && this.people[j].stat > PS_DEAD && this.people[j].col === p.col) {
+        let fbx = Math.floor(this.people[j].cx / 4);
+        let fby = Math.floor(this.people[j].cy / 4);
+        let tileDist = Math.max(Math.abs(fbx - pbx), Math.abs(fby - pby));
+
+        if (tileDist <= maxDistTiles) {
+          let targetPn = this.people[j].target_pn;
+          if (this.people[j].stat === PS_FIGHT && targetPn >= 0 && this.people[targetPn] && this.people[targetPn].stat > PS_DEAD && this.people[targetPn].col !== p.col) {
+            if (tileDist < minDistance) {
+              minDistance = tileDist;
+              bestEnemyPn = targetPn;
+            }
+          }
+        }
+      }
+    }
+    return bestEnemyPn;
+  }
+
+  findNearbyPaintableArea(pn, maxDist = 1) {
+    const p = this.people[pn];
+    let pbx = Math.floor(p.cx / 4);
+    let pby = Math.floor(p.cy / 4);
+
+    let nearestArea = null;
+    let minDistance = 999;
+
+    for (let i = 0; i < this.areaMax; i++) {
+      const a = this.area[i];
+      if (a.areatype >= 2 && a.col !== p.col) {
+        let dx = Math.abs(a.bx - pbx);
+        let dy = Math.abs(a.by - pby);
+        let dist = Math.max(dx, dy); // Tile distance (1 = immediately adjacent neighbor tile)
+        if (dist <= maxDist && dist < minDistance) {
+          minDistance = dist;
+          nearestArea = a;
+        }
+      }
+    }
+    return nearestArea;
+  }
+
   startSit(pn) {
     const p = this.people[pn];
+    p.isUserOrdered = false;
 
-    if (p.isUserOrdered || this.isTeamHuman(p.col)) {
-      p.isUserOrdered = false;
-    } else {
-      let targets = [];
+    let pbx = Math.floor(p.cx / 4);
+    let pby = Math.floor(p.cy / 4);
+    let currentAreaNum = this.bmap[pby] && this.bmap[pby][pbx] ? this.bmap[pby][pbx].n : -1;
+
+    // 1. HELP TEAMMATE IN COMBAT: If a teammate within 5 tiles is fighting an enemy, rush to assist!
+    let assistEnemyPn = this.findNearbyTeammateInCombat(pn, 5);
+    if (assistEnemyPn >= 0) {
+      this.startWalk(pn, 0, 0, assistEnemyPn, false);
+      return;
+    }
+
+    // 2. If unit is ALREADY standing on an unpainted/enemy territory, SIT DOWN and paint it!
+    if (currentAreaNum >= 0 && this.area[currentAreaNum] && this.area[currentAreaNum].areatype >= 2 && this.area[currentAreaNum].col !== p.col) {
+      p.stat = PS_SIT;
+      p.cnt = 35 + Math.floor(this.getRandom() * 15);
+      p.pat = 13 + Math.floor(this.getRandom() * 3);
+      p.bx = pbx;
+      p.by = pby;
+      p.area_num = currentAreaNum;
+      return;
+    }
+
+    // 3. Only walk to an IMMEDIATELY ADJACENT paintable territory (max 1 tile distance)
+    let nearbyArea = this.findNearbyPaintableArea(pn, 1);
+    if (nearbyArea && (nearbyArea.bx !== pbx || nearbyArea.by !== pby)) {
+      this.startWalk(pn, nearbyArea.bx, nearbyArea.by, -1, false);
+      return;
+    }
+
+    if (!this.isTeamHuman(p.col)) {
+      let bestTarget = -1;
+      let bestDist = 999;
       for (let i = 0; i < PMAX; i++) {
         if (i !== pn && this.people[i].stat > PS_DEAD && this.people[i].col !== p.col) {
           let dist = Math.abs(this.people[i].cx - p.cx) + Math.abs(this.people[i].cy - p.cy);
           if (dist <= 10) {
             if (!(!this.isTeamHuman(p.col) && this.top >= 0 && p.col !== this.top && this.people[i].col !== this.top)) {
-              targets.push(i);
+              if (dist < bestDist) {
+                bestDist = dist;
+                bestTarget = i;
+              }
             }
           }
         }
       }
 
-      if (targets.length > 0) {
-        let r = Math.floor(this.getRandom() * targets.length);
-        this.startWalk(pn, 0, 0, targets[r], false);
+      if (bestTarget >= 0) {
+        this.startWalk(pn, 0, 0, bestTarget, false);
         return;
       }
     }
@@ -1117,33 +1244,41 @@ export class GameEngine {
     p.stat = PS_SIT;
     p.cnt = 30 + this.getRandom() * 20;
     p.pat = 13 + Math.floor(this.getRandom() * 3);
-    p.bx = Math.floor(p.cx / 4);
-    p.by = Math.floor(p.cy / 4);
-    p.area_num = this.bmap[p.by][p.bx].n;
+    p.bx = pbx;
+    p.by = pby;
+    p.area_num = currentAreaNum;
   }
 
   sitting(pn) {
     const p = this.people[pn];
     let n = p.area_num;
 
-    // Check Neutral Gang recruitment
-    if (this.neutralGangs && p.col >= 0) {
-      this.neutralGangs.forEach(gang => {
-        if (gang.col !== p.col && Math.abs(p.bx - gang.bx) <= 1 && Math.abs(p.by - gang.by) <= 1) {
-          gang.col = p.col;
-          this.setStatusMsg(`${gang.emoji} ${gang.name} ${TEAM_NAMES[p.col]} TAKIMINA KATILDI!`);
-          this.addDamageText(p.x, p.y - 25, `${gang.emoji} SAFINIZA KATILDI!`, TEAM_COLORS[p.col]);
-          this.sounds.play("message");
-        }
-      });
+    // 1. Interrupt sitting if a teammate within 5 tiles is fighting an enemy!
+    let assistEnemyPn = this.findNearbyTeammateInCombat(pn, 5);
+    if (assistEnemyPn >= 0) {
+      this.startWalk(pn, 0, 0, assistEnemyPn, false);
+      return;
     }
+
+    // 2. Interrupt sitting if an enemy unit is nearby!
+    for (let i = 0; i < PMAX; i++) {
+      if (i !== pn && this.people[i].stat > PS_DEAD && this.people[i].col !== p.col) {
+        let dist = Math.abs(this.people[i].cx - p.cx) + Math.abs(this.people[i].cy - p.cy);
+        if (dist <= 6) {
+          this.startWalk(pn, 0, 0, i, false);
+          return;
+        }
+      }
+    }
+
+
 
     if (n >= 0 && this.area[n]) {
       if (this.area[n].areatype >= 2) {
         let col = p.col;
         if (this.area[n].col !== col) {
-          let paintRate = 1.2;
-          if (p.role === 0) paintRate += 0.8;
+          let paintRate = 0.8;
+          if (p.role === 0) paintRate += 0.533;
           if (this.recessActiveTimer > 0) paintRate *= 1.8;
 
           this.area[n].val[col] += paintRate;
@@ -1159,11 +1294,7 @@ export class GameEngine {
             p.levelupFrame = 1;
             this.addDamageText(p.x, p.y, "🎨 BÖLGE BOYANDI!", TEAM_COLORS[col]);
 
-            if ((p.bx === 7 || p.bx === 8) && (p.by === 7 || p.by === 8)) {
-              this.principalOwner = col;
-              this.setStatusMsg(`👑 ${TEAM_NAMES[col]} Takımı MÜDÜRÜN ODASINI ELE GEÇİRDİ! (+2x Hız & Hasar)`);
-              this.sounds.play("message");
-            } else if (this.isInside(p.x, p.y)) {
+            if (this.isInside(p.x, p.y)) {
               this.sounds.play("message");
               this.setStatusMsg(`${TEAM_NAMES[col]} Takımı Bölgeyi Ele Geçirdi!`);
             }
@@ -1258,11 +1389,11 @@ export class GameEngine {
     p.walkEndY = ny * 6 + nx * 6;
 
     let speedFactor = 1.0;
-    if (p.role === 0) speedFactor *= 1.4;
-    if (p.isCaptain && this.captainConfig && this.captainConfig.perk === "speed") speedFactor *= 1.3;
-    if (p.col === this.userCol && this.activeBuffs.frenzyTimer > 0) speedFactor *= 1.6;
-    if (this.recessActiveTimer > 0) speedFactor *= 1.3;
-    p.walkFrames = Math.max(2, Math.round(6 / speedFactor));
+    if (p.role === 0) speedFactor *= 1.25;
+    if (p.isCaptain && this.captainConfig && this.captainConfig.perk === "speed") speedFactor *= 1.25;
+    if (p.col === this.userCol && this.activeBuffs.frenzyTimer > 0) speedFactor *= 1.5;
+    if (this.recessActiveTimer > 0) speedFactor *= 1.25;
+    p.walkFrames = Math.max(3, Math.round(9 / speedFactor));
 
     p.stat = PS_WALK;
     p.cnt = 0;
@@ -1397,7 +1528,7 @@ export class GameEngine {
           p.cnt = 10;
 
           if (!this.targetExist(pn, t)) return;
-          if (this.getRandom() * 10 < 5) return;
+          if (this.getRandom() * 10 < 4) return;
 
           target.pat = 20;
           target.fs = 3;
@@ -1408,7 +1539,6 @@ export class GameEngine {
             dmg = Math.floor(dmg * this.lateGameBuffMult);
           }
           if (p.rank > 0) dmg += 2;
-          if (p.col === this.principalOwner) dmg += 2;
           if (p.col === this.userCol && this.activeBuffs.frenzyTimer > 0) dmg += 2;
           if (target.col === this.userCol && this.activeBuffs.shieldTimer > 0) dmg = Math.max(1, Math.floor(dmg * 0.5));
 
@@ -1425,7 +1555,7 @@ export class GameEngine {
             if (p.kills >= 2 && p.rank === 0) {
               p.rank = 1;
               p.mhp += 5;
-              p.hp = p.mhp;
+              p.hp = Math.min(p.mhp, p.hp + 5);
               p.levelupFrame = 1;
               this.addDamageText(p.x, p.y, "⭐ KABADAYI EVRİMİ!", "#fbbf24");
               this.sounds.play("message");
@@ -1487,7 +1617,7 @@ export class GameEngine {
   startLevelUp(pn) {
     const p = this.people[pn];
     p.mhp += 1;
-    p.hp = p.mhp;
+    p.hp = Math.min(p.mhp, p.hp + 1);
     p.levelupFrame = 1;
     if (this.isInside(p.x, p.y)) this.sounds.play("message");
   }
@@ -1623,65 +1753,63 @@ export class GameEngine {
   }
 
   comOrders() {
-    this.pnCom = (this.pnCom + 1) % PMAX;
-    let pn = this.pnCom;
-    const p = this.people[pn];
+    for (let attempt = 0; attempt < 4; attempt++) {
+      this.pnCom = (this.pnCom + 1) % PMAX;
+      let pn = this.pnCom;
+      const p = this.people[pn];
 
-    if (p.stat <= PS_DEAD || p.isUserOrdered || this.isTeamHuman(p.col)) return;
-    if (p.stat !== PS_SIT && p.stat !== PS_STAND) return;
+      if (p.stat <= PS_DEAD || p.isUserOrdered || this.isTeamHuman(p.col)) continue;
+      if (p.stat !== PS_SIT && p.stat !== PS_STAND) continue;
 
-    if (p.donothing < 60) return;
+      if (p.donothing < 20) continue;
 
-    let col = p.col;
+      let col = p.col;
 
-    if (this.principalOwner !== col && this.getRandom() < 0.2) {
-      this.startWalk(pn, 7, 7, -1, false);
-      p.donothing = 0;
-      return;
-    }
+      if (this.activeCrate && this.getRandom() < 0.4) {
+        this.startWalk(pn, this.activeCrate.bx, this.activeCrate.by, -1, false);
+        p.donothing = 0;
+        continue;
+      }
 
-    if (this.activeCrate && this.getRandom() < 0.4) {
-      this.startWalk(pn, this.activeCrate.bx, this.activeCrate.by, -1, false);
-      p.donothing = 0;
-      return;
-    }
-
-    let weakTargetPn = -1;
-    let minHp = 999;
-    for (let i = 0; i < PMAX; i++) {
-      if (this.people[i].stat > PS_DEAD && this.people[i].col !== col) {
-        let dist = Math.abs(this.people[i].cx - p.cx) + Math.abs(this.people[i].cy - p.cy);
-        if (dist <= 6 && this.people[i].hp < minHp) {
-          minHp = this.people[i].hp;
-          weakTargetPn = i;
+      let nearestTargetPn = -1;
+      let bestDist = 999;
+      let bestHp = 999;
+      for (let i = 0; i < PMAX; i++) {
+        if (this.people[i].stat > PS_DEAD && this.people[i].col !== col) {
+          let dist = Math.abs(this.people[i].cx - p.cx) + Math.abs(this.people[i].cy - p.cy);
+          if (dist <= 6 && (dist < bestDist || (dist === bestDist && this.people[i].hp < bestHp))) {
+            bestDist = dist;
+            bestHp = this.people[i].hp;
+            nearestTargetPn = i;
+          }
         }
       }
-    }
 
-    if (weakTargetPn >= 0) {
-      this.startWalk(pn, 0, 0, weakTargetPn, false);
-      p.donothing = 0;
-      return;
-    }
+      if (nearestTargetPn >= 0) {
+        this.startWalk(pn, 0, 0, nearestTargetPn, false);
+        p.donothing = 0;
+        continue;
+      }
 
-    let destX = 0, destY = 0;
-    let minDistance = 999;
+      let destX = 0, destY = 0;
+      let minDistance = 999;
 
-    for (let i = 0; i < this.areaMax; i++) {
-      let acol = this.area[i].col;
-      if (acol !== col) {
-        let dist = Math.abs(this.area[i].bx - p.bx) + Math.abs(this.area[i].by - p.by);
-        if (dist < minDistance) {
-          minDistance = dist;
-          destX = this.area[i].bx;
-          destY = this.area[i].by;
+      for (let i = 0; i < this.areaMax; i++) {
+        let acol = this.area[i].col;
+        if (acol !== col) {
+          let dist = Math.abs(this.area[i].bx - p.bx) + Math.abs(this.area[i].by - p.by);
+          if (dist < minDistance) {
+            minDistance = dist;
+            destX = this.area[i].bx;
+            destY = this.area[i].by;
+          }
         }
       }
-    }
 
-    if (minDistance < 999) {
-      this.startWalk(pn, destX, destY, -1, false);
-      p.donothing = 0;
+      if (minDistance < 999) {
+        this.startWalk(pn, destX, destY, -1, false);
+        p.donothing = 0;
+      }
     }
   }
 
@@ -1692,15 +1820,21 @@ export class GameEngine {
   }
 
   getPointedPn(msx, msy, flg) {
+    let isMobile = (typeof window !== "undefined" && window.innerWidth < 768) || (this.logicalW < 768);
+    let radiusX = isMobile ? 28 : 22;
+    let minYOffset = isMobile ? 48 : 40;
+    let maxYOffset = isMobile ? 22 : 16;
+
     let pn = -1;
     let maxPy = -999;
     for (let i = 0; i < PMAX; i++) {
       if (this.people[i].stat > PS_DEAD) {
         if (flg === 0 && this.people[i].col === this.userCol) continue;
+        if (flg === 1 && this.people[i].col !== this.userCol) continue;
         let px = this.people[i].x;
         let py = this.people[i].y;
         if (py >= maxPy) {
-          if (msx >= px - 18 && msx < px + 18 && msy >= py - 40 && msy < py + 18) {
+          if (msx >= px - radiusX && msx <= px + radiusX && msy >= py - minYOffset && msy <= py + maxYOffset) {
             pn = i;
             maxPy = py;
           }
@@ -1724,10 +1858,81 @@ export class GameEngine {
     this.sounds.play("cancel");
   }
 
+  getPointedCastle(msx, msy) {
+    for (let col = 0; col < 4; col++) {
+      if (this.player[col] && this.player[col].exist) {
+        let bx = this.player[col].basex;
+        let by = this.player[col].basey;
+        let px = bx * 48 - by * 48;
+        let py = by * 24 + bx * 24;
+        if (msx >= px - 40 && msx <= px + 40 && msy >= py - 60 && msy <= py + 20) {
+          return col;
+        }
+      }
+    }
+    return -1;
+  }
+
+  damageCastle(enemyCol, attackerCol, damage) {
+    if (!this.player[enemyCol] || !this.player[enemyCol].exist) return;
+
+    this.player[enemyCol].hp -= damage;
+    let bx = this.player[enemyCol].basex;
+    let by = this.player[enemyCol].basey;
+    let px = bx * 48 - by * 48;
+    let py = by * 24 + bx * 24;
+
+    this.addHitEffect(px, py - 20, true);
+    this.addDamageText(px, py - 40, `🏰 -${damage}`, "#ef4444");
+
+    if (this.player[enemyCol].hp <= 0) {
+      let previousOwnerCol = (this.player[enemyCol].ownerCol !== undefined) ? this.player[enemyCol].ownerCol : enemyCol;
+
+      // Transfer castle ownership to attackerCol
+      this.player[enemyCol].ownerCol = attackerCol;
+      this.player[enemyCol].hp = 100; // Reset castle HP for new owner
+      this.player[enemyCol].mhp = 100;
+      this.player[enemyCol].exist = 1; // Remains active as extra castle for conqueror!
+
+      // Repaint ground tile under castle to attackerCol pattern
+      this.bmap[by][bx].pat = attackerCol + 1;
+
+      // CONQUEST & TEAM TRANSFER MECHANIC!
+      let convertedCount = 0;
+      for (let i = 0; i < PMAX; i++) {
+        if (this.people[i].stat > PS_DEAD && (this.people[i].col === enemyCol || this.people[i].col === previousOwnerCol)) {
+          this.people[i].col = attackerCol; // Convert conquered unit to attacker team!
+          this.people[i].pickup = 0;
+          this.player[attackerCol].people_cnt++;
+          convertedCount++;
+        }
+      }
+      this.player[enemyCol].people_cnt = 0;
+
+      // Transfer controlled territories of defeated team to conqueror team
+      for (let a = 0; a < this.areaMax; a++) {
+        if (this.area[a].col === enemyCol || this.area[a].col === previousOwnerCol) {
+          this.area[a].col = attackerCol;
+        }
+      }
+
+      this.sounds.play("message");
+      let msg = `🏰 ${TEAM_NAMES[previousOwnerCol]} Takımının Kalesi Ele Geçirildi! ${TEAM_NAMES[attackerCol]} Rengine Boyandı! (+${convertedCount} Öğrenci Katıldı)`;
+      this.setStatusMsg(msg);
+
+      this.checkTop();
+      this.checkGameOverCondition();
+    }
+  }
+
   renderCastle(col, bx, by) {
     if (!this.ctx) return;
     let px = bx * 48 - by * 48;
     let py = by * 24 + bx * 24;
+
+    let ownerCol = (this.player[col] && this.player[col].ownerCol !== undefined) ? this.player[col].ownerCol : col;
+    let teamCol = TEAM_COLORS[ownerCol];
+    let teamEmoji = TEAM_EMOJIS[ownerCol];
 
     this.ctx.save();
 
@@ -1758,7 +1963,6 @@ export class GameEngine {
     this.ctx.lineWidth = 1.5;
     this.ctx.stroke();
 
-    let teamCol = TEAM_COLORS[col];
     this.ctx.strokeStyle = "#94a3b8";
     this.ctx.lineWidth = 2;
     this.ctx.beginPath();
@@ -1776,7 +1980,7 @@ export class GameEngine {
 
     let ownedCount = 0;
     for (let i = 0; i < this.areaMax; i++) {
-      if (this.area[i].col === col) ownedCount++;
+      if (this.area[i].col === ownerCol) ownedCount++;
     }
     if (ownedCount >= 3) {
       this.ctx.font = "14px sans-serif";
@@ -1786,68 +1990,35 @@ export class GameEngine {
     this.ctx.fillStyle = "#fff";
     this.ctx.font = "11px sans-serif";
     this.ctx.textAlign = "center";
-    this.ctx.fillText(TEAM_EMOJIS[col], px, py - h + 14);
+    this.ctx.fillText(teamEmoji, px, py - h + 14);
 
-    this.ctx.restore();
-  }
+    // Castle HP Bar Rendering
+    if (this.player[col] && this.player[col].exist) {
+      let hp = Math.max(0, this.player[col].hp || 150);
+      let mhp = this.player[col].mhp || 150;
+      let barW = 54;
+      let barH = 6;
+      let barX = px - barW / 2;
+      let barY = py - h - 38;
 
-  renderPrincipalCastle() {
-    if (!this.ctx) return;
-    let bx = 7.5, by = 7.5;
-    let px = bx * 48 - by * 48;
-    let py = by * 24 + bx * 24;
+      this.ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+      this.ctx.fillRect(barX - 2, barY - 2, barW + 4, barH + 4);
 
-    this.ctx.save();
+      let fillW = Math.floor((hp / mhp) * barW);
+      let hpRatio = hp / mhp;
+      this.ctx.fillStyle = hpRatio > 0.5 ? "#10b981" : (hpRatio > 0.25 ? "#fbbf24" : "#ef4444");
+      this.ctx.fillRect(barX, barY, fillW, barH);
 
-    this.ctx.fillStyle = "rgba(0,0,0,0.6)";
-    this.ctx.beginPath();
-    this.ctx.ellipse(px, py + 12, 54, 26, 0, 0, Math.PI * 2);
-    this.ctx.fill();
-
-    let w = 72, h = 60;
-    this.ctx.fillStyle = "#0f172a";
-    this.ctx.fillRect(px - w/2, py - h, w, h);
-
-    let ownerCol = this.principalOwner >= 0 ? TEAM_COLORS[this.principalOwner] : "#fbbf24";
-    this.ctx.strokeStyle = ownerCol;
-    this.ctx.lineWidth = 2.5;
-    this.ctx.strokeRect(px - w/2, py - h, w, h);
-
-    this.ctx.fillStyle = "#1e293b";
-    for (let i = 0; i < 5; i++) {
-      this.ctx.fillRect(px - w/2 + i * 15, py - h - 10, 10, 10);
+      this.ctx.font = "bold 9px sans-serif";
+      this.ctx.fillStyle = "#ffffff";
+      this.ctx.textAlign = "center";
+      this.ctx.fillText(`🏰 ${Math.ceil(hp)}/${mhp}`, px, barY - 3);
     }
 
-    this.ctx.fillStyle = "#000";
-    this.ctx.beginPath();
-    this.ctx.arc(px, py - 6, 14, Math.PI, 0, false);
-    this.ctx.rect(px - 14, py - 6, 28, 18);
-    this.ctx.fill();
-    this.ctx.strokeStyle = ownerCol;
-    this.ctx.stroke();
-
-    this.ctx.strokeStyle = "#fbbf24";
-    this.ctx.lineWidth = 2;
-    this.ctx.beginPath();
-    this.ctx.moveTo(px, py - h - 10);
-    this.ctx.lineTo(px, py - h - 34);
-    this.ctx.stroke();
-
-    this.ctx.fillStyle = ownerCol;
-    this.ctx.beginPath();
-    this.ctx.moveTo(px, py - h - 34);
-    this.ctx.lineTo(px + 22, py - h - 26);
-    this.ctx.lineTo(px, py - h - 18);
-    this.ctx.closePath();
-    this.ctx.fill();
-
-    this.ctx.fillStyle = "#fff";
-    this.ctx.font = "bold 13px sans-serif";
-    this.ctx.textAlign = "center";
-    this.ctx.fillText("👑 MÜDÜR", px, py - h + 18);
-
     this.ctx.restore();
   }
+
+
 
   render() {
     if (!this.ctx) return;
@@ -1952,8 +2123,7 @@ export class GameEngine {
       this.ctx.fillText("📦", cx, cy - 8);
     }
 
-    this.renderPrincipalCastle();
-    this.renderNeutralGangs();
+
 
     for (let col = 0; col < 6; col++) {
       if (this.player[col] && this.player[col].exist) {
@@ -1985,73 +2155,12 @@ export class GameEngine {
         let py = Math.floor(p.y);
         this.ctx.save();
 
-        if (p.col === 4) {
-          // KIRMIZI TAKIM (Alev Savaşçıları): Flame Aura & Crimson Fiery Red Uniform Filter
-          this.ctx.save();
-          this.ctx.fillStyle = "rgba(239, 68, 68, 0.4)";
-          this.ctx.shadowColor = "#ef4444";
-          this.ctx.shadowBlur = 10;
-          this.ctx.beginPath();
-          this.ctx.ellipse(px, py + 2, 14, 7, 0, 0, Math.PI * 2);
-          this.ctx.fill();
-          this.ctx.restore();
-
-          this.ctx.save();
-          if (p.rank > 0 || p.isCaptain) {
-            this.ctx.translate(px, py);
-            this.ctx.scale(1.25, 1.25);
-            this.ctx.filter = "hue-rotate(140deg) saturate(2.8) brightness(1.1)";
-            this.ctx.drawImage(img, -img.width / 2, -img.height + 6);
-          } else {
-            this.ctx.filter = "hue-rotate(140deg) saturate(2.8) brightness(1.1)";
-            this.ctx.drawImage(img, px - img.width / 2, py - img.height + 6);
-          }
-          this.ctx.restore();
-
-          if (!p.isCaptain) {
-            this.ctx.font = "11px sans-serif";
-            this.ctx.textAlign = "center";
-            this.ctx.fillText("🔥", px - 12, py - 26);
-          }
-
-        } else if (p.col === 5) {
-          // TURUNCU TAKIM (Yıldırım Savaşçıları): Lightning Spark & Electric Amber Filter
-          this.ctx.save();
-          this.ctx.fillStyle = "rgba(249, 115, 22, 0.4)";
-          this.ctx.shadowColor = "#f97316";
-          this.ctx.shadowBlur = 10;
-          this.ctx.beginPath();
-          this.ctx.ellipse(px, py + 2, 14, 7, 0, 0, Math.PI * 2);
-          this.ctx.fill();
-          this.ctx.restore();
-
-          this.ctx.save();
-          if (p.rank > 0 || p.isCaptain) {
-            this.ctx.translate(px, py);
-            this.ctx.scale(1.25, 1.25);
-            this.ctx.filter = "hue-rotate(185deg) saturate(3.2) brightness(1.2)";
-            this.ctx.drawImage(img, -img.width / 2, -img.height + 6);
-          } else {
-            this.ctx.filter = "hue-rotate(185deg) saturate(3.2) brightness(1.2)";
-            this.ctx.drawImage(img, px - img.width / 2, py - img.height + 6);
-          }
-          this.ctx.restore();
-
-          if (!p.isCaptain) {
-            this.ctx.font = "11px sans-serif";
-            this.ctx.textAlign = "center";
-            this.ctx.fillText("⚡", px - 12, py - 26);
-          }
-
+        if (p.rank > 0 || p.isCaptain) {
+          this.ctx.translate(px, py);
+          this.ctx.scale(1.25, 1.25);
+          this.ctx.drawImage(img, -img.width / 2, -img.height + 6);
         } else {
-          // Standard rendering for Teams 0, 1, 2, 3
-          if (p.rank > 0 || p.isCaptain) {
-            this.ctx.translate(px, py);
-            this.ctx.scale(1.25, 1.25);
-            this.ctx.drawImage(img, -img.width / 2, -img.height + 6);
-          } else {
-            this.ctx.drawImage(img, px - img.width / 2, py - img.height + 6);
-          }
+          this.ctx.drawImage(img, px - img.width / 2, py - img.height + 6);
         }
         this.ctx.restore();
       }
@@ -2083,14 +2192,23 @@ export class GameEngine {
       }
 
       if (p.pickup) {
+        let isScaled = (p.isCaptain || p.rank > 0);
+        let rx = isScaled ? 18 : 14;
+        let ry = isScaled ? 9 : 7;
+        let px = Math.floor(p.x);
+        let py = Math.floor(p.y);
+        let pulse = (Math.sin(Date.now() / 150) + 1) * 0.5;
+
+        // Ground selection ellipse with glowing ring
+        this.ctx.save();
+        this.ctx.fillStyle = "rgba(251, 191, 36, 0.35)";
         this.ctx.strokeStyle = "#fbbf24";
-        this.ctx.lineWidth = 2.5;
-        this.ctx.strokeRect(Math.floor(p.x) - 12, Math.floor(p.y) - 30, 24, 34);
-        
-        this.ctx.fillStyle = "rgba(251, 191, 36, 0.4)";
+        this.ctx.lineWidth = 2.0 + pulse * 1.0;
         this.ctx.beginPath();
-        this.ctx.ellipse(Math.floor(p.x), Math.floor(p.y) + 4, 14, 7, 0, 0, Math.PI * 2);
+        this.ctx.ellipse(px, py + 2, rx + pulse * 2, ry + pulse * 1, 0, 0, Math.PI * 2);
         this.ctx.fill();
+        this.ctx.stroke();
+        this.ctx.restore();
       }
 
       if (p.activeEmoji && p.emojiTimer > 0) {
@@ -2150,14 +2268,6 @@ export class GameEngine {
     }
 
     this.renderHitEffects();
-
-    if (this.cursor.visible && this.assets.ui.cursor) {
-      this.ctx.drawImage(this.assets.ui.cursor, this.cursor.x - 24, this.cursor.y - 12);
-    }
-
-    if (this.arrow.visible && this.assets.ui.arrow) {
-      this.ctx.drawImage(this.assets.ui.arrow, this.arrow.x - 12, this.arrow.y - 40);
-    }
 
     if (this.rect.visible) {
       this.ctx.strokeStyle = "#3b82f6";
@@ -2240,36 +2350,7 @@ export class GameEngine {
     this.ctx.strokeRect(vx - 16, vy - 10, 32, 20);
   }
 
-  renderNeutralGangs() {
-    if (!this.ctx || !this.neutralGangs) return;
-    this.neutralGangs.forEach(gang => {
-      let px = gang.bx * 48 - gang.by * 48;
-      let py = gang.by * 24 + gang.bx * 24;
 
-      this.ctx.save();
-      this.ctx.translate(px, py);
-
-      let teamColor = gang.col >= 0 ? TEAM_COLORS[gang.col] : "#94a3b8";
-      this.ctx.fillStyle = gang.col >= 0 ? "rgba(16, 185, 129, 0.25)" : "rgba(148, 163, 184, 0.2)";
-      this.ctx.beginPath();
-      this.ctx.ellipse(0, 10, 24, 12, 0, 0, Math.PI * 2);
-      this.ctx.fill();
-      this.ctx.strokeStyle = teamColor;
-      this.ctx.lineWidth = 1.5;
-      this.ctx.stroke();
-
-      this.ctx.font = "24px sans-serif";
-      this.ctx.textAlign = "center";
-      this.ctx.fillText(gang.emoji, 0, 0);
-
-      this.ctx.font = "bold 9px sans-serif";
-      this.ctx.fillStyle = teamColor;
-      let statusStr = gang.col >= 0 ? `${TEAM_NAMES[gang.col]} ${gang.name}` : `TARAFSIZ ${gang.name}`;
-      this.ctx.fillText(statusStr, 0, -22);
-
-      this.ctx.restore();
-    });
-  }
 
   checkGameOverCondition() {
     if (this.state === "GAMEOVER") return;
@@ -2299,7 +2380,7 @@ export class GameEngine {
       }
     }
 
-    const winThreshold = Math.max(12, Math.floor(this.areaMax * 0.55));
+    const winThreshold = Math.max(16, Math.floor(this.areaMax * 0.80));
     for (let col = 0; col < (this.teamCount || 4); col++) {
       if (tCounts[col] >= winThreshold) {
         this.state = "GAMEOVER";
@@ -2328,7 +2409,7 @@ export class GameEngine {
       let winnerCol = aliveTeams[0];
       this.state = "GAMEOVER";
       if (winnerCol === this.userCol) {
-        this.setStatusMsg("🏆 ZAFER! Tüm Rakip Çeteler Elendi!");
+        this.setStatusMsg("🏆 ZAFER! Tüm Rakip Takımlar Elendi!");
         this.showMatchSummaryModal("ZAFER!", "Tüm okuldaki rakip öğrencileri saf dışı bıraktın!");
       } else {
         this.setStatusMsg("💀 KAYBETTİNİZ! Takımın Elendi.");
@@ -2700,8 +2781,13 @@ export class GameEngine {
   onPointerDown(clientX, clientY, isMouse) {
     if (this.state !== "PLAYING") return;
     this.sounds.unlockAudioHardware();
-    const pos = this.getCanvasPos(clientX, clientY);
 
+    this.pointerDownX = clientX;
+    this.pointerDownY = clientY;
+    this.isPointerMoved = false;
+    this.pointerDownIsMouse = isMouse;
+
+    const pos = this.getCanvasPos(clientX, clientY);
     const { mmX, mmY, mmW, mmH } = this.getMinimapRect();
 
     if (pos.x >= mmX && pos.x <= mmX + mmW && pos.y >= mmY && pos.y <= mmY + mmH) {
@@ -2711,44 +2797,8 @@ export class GameEngine {
     }
 
     const stagePos = this.getStagePos(clientX, clientY);
-    let selectedUnits = this.people.filter(p => p.stat > PS_DEAD && p.pickup && p.col === this.userCol);
 
-    if (selectedUnits.length > 0) {
-      let targetPn = this.getPointedPn(stagePos.x, stagePos.y, 0);
-      this.appearCursor(stagePos.x, stagePos.y);
-
-      for (let i = 0; i < PMAX; i++) {
-        if (this.people[i].stat > PS_DEAD && this.people[i].pickup && this.people[i].col === this.userCol) {
-          this.people[i].pickup = 0;
-          this.startWalk(i, this.cursor.bx, this.cursor.by, targetPn, true);
-        }
-      }
-
-      this.operationStatus = 0;
-      this.cursor.visible = true;
-      if (typeof document !== "undefined") {
-        const btnCancel = document.getElementById("btn-cancel");
-        if (btnCancel) btnCancel.classList.add("hidden");
-      }
-      this.sounds.play("tomove");
-      return;
-    }
-
-    let friendlyPn = this.getPointedPn(stagePos.x, stagePos.y, 1);
-    if (friendlyPn >= 0 && this.people[friendlyPn].col === this.userCol && !this.boxSelectMode) {
-      for (let i = 0; i < PMAX; i++) this.people[i].pickup = 0;
-      this.people[friendlyPn].pickup = 1;
-      this.operationStatus = 2;
-      this.appearArrow(friendlyPn);
-      if (typeof document !== "undefined") {
-        const btnCancel = document.getElementById("btn-cancel");
-        if (btnCancel) btnCancel.classList.remove("hidden");
-      }
-      this.sounds.play("select");
-      return;
-    }
-
-    if (this.boxSelectMode || isMouse) {
+    if (isMouse || this.boxSelectMode) {
       this.operationStatus = 1;
       this.rect.startX = stagePos.x;
       this.rect.startY = stagePos.y;
@@ -2758,14 +2808,14 @@ export class GameEngine {
       this.rect.y1 = stagePos.y;
       this.rect.x2 = stagePos.x;
       this.rect.y2 = stagePos.y;
-      return;
+      this.isDraggingCamera = false;
+    } else {
+      this.isDraggingCamera = true;
+      this.dragStartCamX = this.stageX;
+      this.dragStartCamY = this.stageY;
+      this.dragStartMouseX = clientX;
+      this.dragStartMouseY = clientY;
     }
-
-    this.isDraggingCamera = true;
-    this.dragStartCamX = this.stageX;
-    this.dragStartCamY = this.stageY;
-    this.dragStartMouseX = clientX;
-    this.dragStartMouseY = clientY;
   }
 
   onPointerMove(clientX, clientY) {
@@ -2777,9 +2827,14 @@ export class GameEngine {
       return;
     }
 
+    let dist = Math.hypot(clientX - this.pointerDownX, clientY - this.pointerDownY);
+    if (dist > (this.pointerDownIsMouse ? 6 : 10)) {
+      this.isPointerMoved = true;
+    }
+
     const stagePos = this.getStagePos(clientX, clientY);
 
-    if (this.operationStatus === 1) {
+    if (this.operationStatus === 1 && (this.boxSelectMode || this.isPointerMoved)) {
       this.rect.endX = stagePos.x;
       this.rect.endY = stagePos.y;
       this.rect.x1 = Math.min(this.rect.startX, this.rect.endX);
@@ -2805,40 +2860,104 @@ export class GameEngine {
       return;
     }
 
-    if (this.operationStatus === 1) {
+    if (this.operationStatus === 1 && this.rect.visible) {
       this.rect.visible = false;
       this.operationStatus = 0;
 
-      for (let i = 0; i < PMAX; i++) this.people[i].pickup = 0;
-      let foundSelected = false;
+      let rectW = Math.abs(this.rect.x2 - this.rect.x1);
+      let rectH = Math.abs(this.rect.y2 - this.rect.y1);
 
-      let padding = (typeof window !== "undefined" && window.innerWidth < 768) ? 40 : 14;
-      let x1 = this.rect.x1 - padding;
-      let x2 = this.rect.x2 + padding;
-      let y1 = this.rect.y1 - padding;
-      let y2 = this.rect.y2 + padding;
+      if (rectW > 15 || rectH > 15) {
+        for (let i = 0; i < PMAX; i++) this.people[i].pickup = 0;
+        let foundSelected = false;
 
-      for (let i = 0; i < PMAX; i++) {
-        if (this.people[i].stat > PS_DEAD && this.people[i].col === this.userCol) {
-          let px = this.people[i].x;
-          let py = this.people[i].y;
-          if (px >= x1 && px <= x2 && py >= y1 && py <= y2) {
-            this.people[i].pickup = 1;
-            foundSelected = true;
+        let padding = (typeof window !== "undefined" && window.innerWidth < 768) ? 40 : 14;
+        let x1 = this.rect.x1 - padding;
+        let x2 = this.rect.x2 + padding;
+        let y1 = this.rect.y1 - padding;
+        let y2 = this.rect.y2 + padding;
+
+        for (let i = 0; i < PMAX; i++) {
+          if (this.people[i].stat > PS_DEAD && this.people[i].col === this.userCol) {
+            let px = this.people[i].x;
+            let py = this.people[i].y;
+            if (px >= x1 && px <= x2 && py >= y1 && py <= y2) {
+              this.people[i].pickup = 1;
+              foundSelected = true;
+            }
           }
         }
+
+        if (foundSelected) {
+          this.sounds.play("select");
+          this.operationStatus = 2;
+          const stagePos = this.getStagePos(clientX, clientY);
+          this.appearCursor(stagePos.x, stagePos.y);
+          if (typeof document !== "undefined") {
+            const btnCancel = document.getElementById("btn-cancel");
+            if (btnCancel) btnCancel.classList.remove("hidden");
+          }
+        }
+        this.isDraggingCamera = false;
+        return;
+      }
+    }
+
+    let wasDragging = this.isPointerMoved;
+    this.isDraggingCamera = false;
+
+    if (wasDragging) {
+      return; // Was a camera drag or box drag, do not trigger single click actions!
+    }
+
+    // Process single TAP / CLICK actions
+    const stagePos = this.getStagePos(clientX, clientY);
+    let friendlyPn = this.getPointedPn(stagePos.x, stagePos.y, 1);
+
+    if (friendlyPn >= 0 && this.people[friendlyPn].col === this.userCol) {
+      for (let i = 0; i < PMAX; i++) this.people[i].pickup = 0;
+      this.people[friendlyPn].pickup = 1;
+      this.operationStatus = 2;
+      if (typeof document !== "undefined") {
+        const btnCancel = document.getElementById("btn-cancel");
+        if (btnCancel) btnCancel.classList.remove("hidden");
+      }
+      this.sounds.play("select");
+      return;
+    }
+
+    let selectedUnits = this.people.filter(p => p.stat > PS_DEAD && p.pickup && p.col === this.userCol);
+    if (selectedUnits.length > 0) {
+      let enemyCastleCol = this.getPointedCastle(stagePos.x, stagePos.y);
+      let targetPn = this.getPointedPn(stagePos.x, stagePos.y, 0);
+
+      if (enemyCastleCol >= 0 && enemyCastleCol !== this.userCol) {
+        let cbx = this.player[enemyCastleCol].basex;
+        let cby = this.player[enemyCastleCol].basey;
+        this.cursor.bx = cbx;
+        this.cursor.by = cby;
+        this.cursor.x = cbx * 48 - cby * 48;
+        this.cursor.y = cby * 24 + cbx * 24;
+        this.cursor.visible = true;
+        this.cursor.timer = this.cursorTimerMax;
+      } else {
+        this.appearCursor(stagePos.x, stagePos.y);
       }
 
-      if (foundSelected) {
-        this.sounds.play("select");
-        this.operationStatus = 2;
-        const stagePos = this.getStagePos(clientX, clientY);
-        this.appearCursor(stagePos.x, stagePos.y);
-        if (typeof document !== "undefined") {
-          const btnCancel = document.getElementById("btn-cancel");
-          if (btnCancel) btnCancel.classList.remove("hidden");
+      for (let i = 0; i < PMAX; i++) {
+        if (this.people[i].stat > PS_DEAD && this.people[i].pickup && this.people[i].col === this.userCol) {
+          this.people[i].pickup = 0;
+          this.startWalk(i, this.cursor.bx, this.cursor.by, targetPn, true);
         }
       }
+
+      this.operationStatus = 0;
+      if (typeof document !== "undefined") {
+        const btnCancel = document.getElementById("btn-cancel");
+        if (btnCancel) btnCancel.classList.add("hidden");
+      }
+      this.sounds.play("tomove");
+      return;
     }
 
     this.isDraggingCamera = false;
@@ -2855,7 +2974,7 @@ export class GameEngine {
     this.cursor.x = bx * 48 - by * 48;
     this.cursor.y = by * 24 + bx * 24;
     this.cursor.visible = true;
-    this.arrow.visible = false;
+    this.cursor.timer = this.cursorTimerMax;
   }
 
   appearArrow(pn) {

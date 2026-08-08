@@ -8,6 +8,7 @@ import { MultiplayerModal } from "@okuldovusleri/ui";
 window.addEventListener("load", async () => {
   const game = new GameEngine();
   await game.init();
+  window.__game = game;
 
   const mpManager = new FirebaseMultiplayerManager();
   const mpModal = new MultiplayerModal(mpManager, game);

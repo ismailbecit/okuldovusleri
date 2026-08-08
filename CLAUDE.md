@@ -40,7 +40,7 @@ npm run mobile:open
 ### `@okuldovusleri/core` (`packages/core/src/features/`)
 - `game-engine/`: Main `GameEngine` class, `AssetManager` image preloader, grid constants (`BSIZE`, `SSIZE`).
 - `units/`: `UnitManager` class, student roles (Fighter, Runner, Defender, Medic), combat formulas, captain avatar perk modifiers.
-- `bases/`: `BaseManager` class, base tower archers defense system, principal office control mechanics.
+- `bases/`: `BaseManager` class, base tower archers defense system, territory control mechanics.
 - `audio/`: `SoundManager` class, WebAudio oscillator BGM synth, SFX buffer loader & hardware unlock listener.
 - `events/`: `EventManager` class, school bell event timer, energy crate drop logic.
 
