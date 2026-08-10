@@ -1167,6 +1167,11 @@ export class GameEngine {
     let pbx = Math.floor(p.cx / 4);
     let pby = Math.floor(p.cy / 4);
 
+    // AI bots actively search up to 10 tiles for territories to paint!
+    if (!this.isTeamHuman(p.col) && maxDist <= 1) {
+      maxDist = 10;
+    }
+
     let nearestArea = null;
     let minDistance = 999;
 
@@ -1175,7 +1180,7 @@ export class GameEngine {
       if (a.areatype >= 2 && a.col !== p.col) {
         let dx = Math.abs(a.bx - pbx);
         let dy = Math.abs(a.by - pby);
-        let dist = Math.max(dx, dy); // Tile distance (1 = immediately adjacent neighbor tile)
+        let dist = Math.max(dx, dy); // Tile distance
         if (dist <= maxDist && dist < minDistance) {
           minDistance = dist;
           nearestArea = a;
@@ -1211,8 +1216,9 @@ export class GameEngine {
       return;
     }
 
-    // 3. Only walk to an IMMEDIATELY ADJACENT paintable territory (max 1 tile distance)
-    let nearbyArea = this.findNearbyPaintableArea(pn, 1);
+    // 3. Only walk to a nearby paintable territory
+    let searchDist = this.isTeamHuman(p.col) ? 1 : 10;
+    let nearbyArea = this.findNearbyPaintableArea(pn, searchDist);
     if (nearbyArea && (nearbyArea.bx !== pbx || nearbyArea.by !== pby)) {
       this.startWalk(pn, nearbyArea.bx, nearbyArea.by, -1, false);
       return;
@@ -1294,6 +1300,12 @@ export class GameEngine {
             p.levelupFrame = 1;
             this.addDamageText(p.x, p.y, "🎨 BÖLGE BOYANDI!", TEAM_COLORS[col]);
 
+            if (!this.isTeamHuman(col) && Math.random() < 0.35) {
+              const paintEmojis = ["🎨", "🚩", "💪", "😎", "🏆", "👑", "🔥"];
+              p.activeEmoji = paintEmojis[Math.floor(Math.random() * paintEmojis.length)];
+              p.emojiTimer = 45;
+            }
+
             if (this.isInside(p.x, p.y)) {
               this.sounds.play("message");
               this.setStatusMsg(`${TEAM_NAMES[col]} Takımı Bölgeyi Ele Geçirdi!`);
@@ -1313,6 +1325,88 @@ export class GameEngine {
     p.cnt--;
     if (p.cnt < 0) this.startSit(pn);
     p.donothing++;
+  }
+
+  comOrders() {
+    // Process 12 bot units per tick for responsive and active Bot AI
+    for (let attempt = 0; attempt < 12; attempt++) {
+      this.pnCom = (this.pnCom + 1) % PMAX;
+      let pn = this.pnCom;
+      const p = this.people[pn];
+
+      if (p.stat <= PS_DEAD || p.isUserOrdered || this.isTeamHuman(p.col)) continue;
+
+      // Random mood emoji expression for AI bots
+      if (this.getRandom() < 0.05) {
+        const botEmojis = ["😎", "🫡", "😜", "💪", "🏃", "🎯", "👻", "👑", "🥊"];
+        p.activeEmoji = botEmojis[Math.floor(this.getRandom() * botEmojis.length)];
+        p.emojiTimer = 45;
+      }
+
+      if (p.stat !== PS_SIT && p.stat !== PS_STAND) continue;
+      if (p.donothing < 5) continue;
+
+      let col = p.col;
+
+      // 1. Supply Crate Race
+      if (this.activeCrate && this.getRandom() < 0.5) {
+        this.startWalk(pn, this.activeCrate.bx, this.activeCrate.by, -1, false);
+        p.donothing = 0;
+        continue;
+      }
+
+      // 2. Castle Siege Raids: Target enemy castles!
+      let nearestEnemyCastle = -1;
+      let minCastleDist = 999;
+      for (let c = 0; c < 4; c++) {
+        let castleOwner = (this.player[c] && this.player[c].ownerCol !== undefined) ? this.player[c].ownerCol : c;
+        if (castleOwner !== col && this.player[c]) {
+          let dist = Math.abs(this.player[c].basex - p.bx) + Math.abs(this.player[c].basey - p.by);
+          if (dist < minCastleDist) {
+            minCastleDist = dist;
+            nearestEnemyCastle = c;
+          }
+        }
+      }
+
+      // 35% chance for AI bots to launch Castle Siege Raids!
+      if (nearestEnemyCastle >= 0 && this.getRandom() < 0.35) {
+        let cbx = this.player[nearestEnemyCastle].basex;
+        let cby = this.player[nearestEnemyCastle].basey;
+        this.startWalk(pn, cbx, cby, -1, false);
+        p.donothing = 0;
+        continue;
+      }
+
+      // 3. Combat Support: Target nearby enemy units
+      let nearestTargetPn = -1;
+      let bestDist = 999;
+      for (let i = 0; i < PMAX; i++) {
+        if (this.people[i].stat > PS_DEAD && this.people[i].col !== col) {
+          let dist = Math.abs(this.people[i].cx - p.cx) + Math.abs(this.people[i].cy - p.cy);
+          if (dist <= 10 && dist < bestDist) {
+            bestDist = dist;
+            nearestTargetPn = i;
+          }
+        }
+      }
+
+      if (nearestTargetPn >= 0) {
+        this.startWalk(pn, 0, 0, nearestTargetPn, false);
+        p.donothing = 0;
+        continue;
+      }
+
+      // 4. Active Territory Painting: March to unpainted territories across the map
+      let paintableArea = this.findNearbyPaintableArea(pn, 10);
+      if (paintableArea) {
+        this.startWalk(pn, paintableArea.bx, paintableArea.by, -1, false);
+        p.donothing = 0;
+        continue;
+      }
+
+      p.donothing = 0;
+    }
   }
 
   startWalk(pn, bx, by, t, isUserOrdered = false) {
@@ -1497,6 +1591,12 @@ export class GameEngine {
     p.pat = 16;
     p.target_pn = t;
     this.fightDir(pn);
+
+    if (!this.isTeamHuman(p.col) && Math.random() < 0.25) {
+      const combatEmojis = ["😡", "🥊", "🔥", "⚔️", "💥", "😈", "⚡"];
+      p.activeEmoji = combatEmojis[Math.floor(Math.random() * combatEmojis.length)];
+      p.emojiTimer = 45;
+    }
   }
 
   fighting(pn) {
@@ -1860,13 +1960,17 @@ export class GameEngine {
 
   getPointedCastle(msx, msy) {
     for (let col = 0; col < 4; col++) {
-      if (this.player[col] && this.player[col].exist) {
-        let bx = this.player[col].basex;
-        let by = this.player[col].basey;
-        let px = bx * 48 - by * 48;
-        let py = by * 24 + bx * 24;
-        if (msx >= px - 40 && msx <= px + 40 && msy >= py - 60 && msy <= py + 20) {
-          return col;
+      if (this.player[col]) {
+        let ownerCol = (this.player[col].ownerCol !== undefined) ? this.player[col].ownerCol : col;
+        if (ownerCol !== this.userCol) {
+          let bx = this.player[col].basex;
+          let by = this.player[col].basey;
+          let px = bx * 48 - by * 48;
+          let py = by * 24 + bx * 24;
+          // Enlarged castle click hitbox for easy selection/attack ordering
+          if (msx >= px - 70 && msx <= px + 70 && msy >= py - 95 && msy <= py + 35) {
+            return col;
+          }
         }
       }
     }
@@ -1874,7 +1978,9 @@ export class GameEngine {
   }
 
   damageCastle(enemyCol, attackerCol, damage) {
-    if (!this.player[enemyCol] || !this.player[enemyCol].exist) return;
+    if (!this.player[enemyCol]) return;
+    let ownerCol = (this.player[enemyCol].ownerCol !== undefined) ? this.player[enemyCol].ownerCol : enemyCol;
+    if (ownerCol === attackerCol) return; // Cannot damage friendly/captured castle!
 
     this.player[enemyCol].hp -= damage;
     let bx = this.player[enemyCol].basex;
@@ -1886,22 +1992,22 @@ export class GameEngine {
     this.addDamageText(px, py - 40, `🏰 -${damage}`, "#ef4444");
 
     if (this.player[enemyCol].hp <= 0) {
-      let previousOwnerCol = (this.player[enemyCol].ownerCol !== undefined) ? this.player[enemyCol].ownerCol : enemyCol;
+      let previousOwnerCol = ownerCol;
 
       // Transfer castle ownership to attackerCol
       this.player[enemyCol].ownerCol = attackerCol;
-      this.player[enemyCol].hp = 100; // Reset castle HP for new owner
-      this.player[enemyCol].mhp = 100;
-      this.player[enemyCol].exist = 1; // Remains active as extra castle for conqueror!
+      this.player[enemyCol].hp = 150; // Reset castle HP for new owner
+      this.player[enemyCol].mhp = 150;
+      this.player[enemyCol].exist = 1; // Castle stays ALIVE permanently under new owner!
 
-      // Repaint ground tile under castle to attackerCol pattern
+      // Repaint ground tile pattern under castle to attackerCol pattern
       this.bmap[by][bx].pat = attackerCol + 1;
 
       // CONQUEST & TEAM TRANSFER MECHANIC!
       let convertedCount = 0;
       for (let i = 0; i < PMAX; i++) {
         if (this.people[i].stat > PS_DEAD && (this.people[i].col === enemyCol || this.people[i].col === previousOwnerCol)) {
-          this.people[i].col = attackerCol; // Convert conquered unit to attacker team!
+          this.people[i].col = attackerCol; // Convert unit to attacker team!
           this.people[i].pickup = 0;
           this.player[attackerCol].people_cnt++;
           convertedCount++;
@@ -1936,33 +2042,45 @@ export class GameEngine {
 
     this.ctx.save();
 
+    // 1. Isometric Base Shadow & Team Colored Glowing Ground Ring
     this.ctx.fillStyle = "rgba(0,0,0,0.45)";
     this.ctx.beginPath();
-    this.ctx.ellipse(px, py + 10, 36, 18, 0, 0, Math.PI * 2);
+    this.ctx.ellipse(px, py + 10, 38, 19, 0, 0, Math.PI * 2);
     this.ctx.fill();
 
+    this.ctx.strokeStyle = teamCol;
+    this.ctx.lineWidth = 3;
+    this.ctx.beginPath();
+    this.ctx.ellipse(px, py + 10, 42, 21, 0, 0, Math.PI * 2);
+    this.ctx.stroke();
+
     let w = 48, h = 42;
+
+    // 2. Castle Stone Wall Body with Team Color Accent Line
     this.ctx.fillStyle = "#1e293b";
     this.ctx.fillRect(px - w/2, py - h, w, h);
 
-    this.ctx.strokeStyle = "rgba(255,255,255,0.15)";
-    this.ctx.lineWidth = 1;
+    this.ctx.strokeStyle = teamCol;
+    this.ctx.lineWidth = 2.5;
     this.ctx.strokeRect(px - w/2, py - h, w, h);
 
-    this.ctx.fillStyle = "#334155";
+    // 3. Castle Roof Battlements in Conqueror Team Color
+    this.ctx.fillStyle = teamCol;
     for (let i = 0; i < 4; i++) {
-      this.ctx.fillRect(px - w/2 + i * 12, py - h - 8, 8, 8);
+      this.ctx.fillRect(px - w/2 + i * 12 + 1, py - h - 8, 9, 8);
     }
 
+    // 4. Castle Gate Arch
     this.ctx.fillStyle = "#0f172a";
     this.ctx.beginPath();
     this.ctx.arc(px, py - 4, 10, Math.PI, 0, false);
     this.ctx.rect(px - 10, py - 4, 20, 14);
     this.ctx.fill();
-    this.ctx.strokeStyle = "#fbbf24";
-    this.ctx.lineWidth = 1.5;
+    this.ctx.strokeStyle = teamCol;
+    this.ctx.lineWidth = 2;
     this.ctx.stroke();
 
+    // 5. Flag Pole & Flag Banner in Conqueror Team Color
     this.ctx.strokeStyle = "#94a3b8";
     this.ctx.lineWidth = 2;
     this.ctx.beginPath();
@@ -1973,7 +2091,7 @@ export class GameEngine {
     this.ctx.fillStyle = teamCol;
     this.ctx.beginPath();
     this.ctx.moveTo(px, py - h - 28);
-    this.ctx.lineTo(px + 16, py - h - 22);
+    this.ctx.lineTo(px + 18, py - h - 22);
     this.ctx.lineTo(px, py - h - 16);
     this.ctx.closePath();
     this.ctx.fill();
@@ -1984,19 +2102,19 @@ export class GameEngine {
     }
     if (ownedCount >= 3) {
       this.ctx.font = "14px sans-serif";
-      this.ctx.fillText("🏹", px + 18, py - h - 14);
+      this.ctx.fillText("🏹", px + 20, py - h - 14);
     }
 
     this.ctx.fillStyle = "#fff";
-    this.ctx.font = "11px sans-serif";
+    this.ctx.font = "bold 12px sans-serif";
     this.ctx.textAlign = "center";
     this.ctx.fillText(teamEmoji, px, py - h + 14);
 
-    // Castle HP Bar Rendering
-    if (this.player[col] && this.player[col].exist) {
+    // 6. Castle HP Bar Rendering in Conqueror Team Color
+    if (this.player[col]) {
       let hp = Math.max(0, this.player[col].hp || 150);
       let mhp = this.player[col].mhp || 150;
-      let barW = 54;
+      let barW = 56;
       let barH = 6;
       let barX = px - barW / 2;
       let barY = py - h - 38;
@@ -2125,8 +2243,8 @@ export class GameEngine {
 
 
 
-    for (let col = 0; col < 6; col++) {
-      if (this.player[col] && this.player[col].exist) {
+    for (let col = 0; col < 4; col++) {
+      if (this.player[col]) {
         let bx = this.player[col].basex;
         let by = this.player[col].basey;
         this.renderCastle(col, bx, by);
