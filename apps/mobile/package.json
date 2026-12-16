@@ -4,10 +4,10 @@
   "description": "Okul Dövüşleri Capacitor Mobile (iOS) Application",
   "dependencies": {
     "@capacitor/core": "^8.5.0",
-    "@capacitor/ios": "^8.5.0"
+    "@capacitor/ios": "^8.5.1"
   },
   "devDependencies": {
-    "@capacitor/cli": "^8.5.0"
+    "@capacitor/cli": "^8.7.1"
   },
   "private": true
 }
